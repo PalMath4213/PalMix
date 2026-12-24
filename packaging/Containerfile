@@ -1,0 +1,3 @@
+# Strumenti per creare .deb e .exe
+FROM docker.io/library/debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends nsis dpkg-dev libatomic1 && rm -rf /var/lib/apt/lists/*

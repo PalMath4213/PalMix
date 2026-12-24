@@ -1,0 +1,7 @@
+PalMix di prova
+
+Apri "Avvia PalMix di prova.sh" (se il sistema lo chiede, scegli Esegui).
+Non installa niente. In Discord il suo microfono si chiama PalMixProvaMic.
+
+Impostazioni e suoni finiscono in "dati": cancella quella cartella per ripartire da zero.
+Per togliere tutto, chiudi PalMix e cancella questa cartella.

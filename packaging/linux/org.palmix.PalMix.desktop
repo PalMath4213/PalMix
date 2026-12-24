@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=PalMix
+Comment=Voice changer, noise removal and soundboard for your microphone
+Comment[it]=Cambia voce, antirumore e soundboard per il microfono
+Exec=palmix
+Icon=org.palmix.PalMix
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=microphone;soundboard;voice;changer;discord;
+Keywords[it]=microfono;soundboard;voce;cambia;discord;
+StartupWMClass=org.palmix.PalMix
