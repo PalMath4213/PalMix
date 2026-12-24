@@ -1,0 +1,8 @@
+.venv/
+config.json
+__pycache__/
+sounds/
+lib/*.so
+lib/*.dll
+lib/*.part
+packaging/dist/
