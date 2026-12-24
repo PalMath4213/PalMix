@@ -1,0 +1,482 @@
+// Elementi della finestra. Le animazioni sono brevi e partono solo quando qualcosa cambia:
+// a finestra ferma non si ridisegna niente.
+
+export global Theme {
+    out property <color> back: #0e0f11;
+    out property <color> panel: #16171a;
+    out property <color> card: #26282d;
+    out property <color> text: #f4f4f5;
+    out property <color> dim: #a3a5ad;
+    out property <color> soft: #ffffff14;
+    out property <color> soft-hover: #ffffff24;
+    out property <color> ok: #4ade94;
+    out property <color> warn: #ffc24b;
+    out property <color> live: #ff5a4f;
+    out property <duration> quick: 150ms;
+}
+
+export global Tr {
+    in property <int> lang; // cambia con la lingua, così i testi si ricalcolano
+    pure callback translate(string, int) -> string;
+    public pure function t(text: string) -> string { return translate(text, lang); }
+}
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> checkable;
+    in property <bool> checked;
+    in property <color> base: Theme.soft;
+    in property <color> base-hover: Theme.soft-hover;
+    in property <color> ink: Theme.text;
+    in property <color> checked-base: Theme.text;
+    in property <color> checked-ink: Theme.back;
+    in property <length> radius: 10px;
+    in property <length> font-size: 14px;
+    in property <int> weight: 400;
+    in property <length> space: 14px;
+    in property <duration> fade: Theme.quick;
+    callback clicked;
+
+    horizontal-stretch: 0;
+    min-width: label.preferred-width + 2 * root.space;
+    preferred-width: label.preferred-width + 2 * root.space;
+    min-height: 34px;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { touch.clicked(); }
+
+    face := Rectangle {
+        property <length> inset: touch.pressed ? 2px : 0px;
+        animate inset { duration: 110ms; easing: ease-out; }
+        x: self.inset;
+        y: self.inset;
+        width: parent.width - 2 * self.inset;
+        height: parent.height - 2 * self.inset;
+        border-radius: root.radius;
+        border-width: focus.has-focus ? 2px : 0px;
+        border-color: #ffffffa0;
+        background: root.checked ? root.checked-base : (touch.has-hover ? root.base-hover : root.base);
+        animate background { duration: root.fade; easing: ease-out; }
+        label := Text {
+            width: parent.width - 8px;
+            height: parent.height;
+            x: 4px;
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: root.weight;
+            color: root.checked ? root.checked-ink : root.ink;
+            animate color { duration: root.fade; easing: ease-out; }
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Switch inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    min-height: 26px;
+    horizontal-stretch: 1;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggled(!root.checked); }
+
+    HorizontalLayout {
+        spacing: 12px;
+        Label {
+            text: root.label;
+            color: Theme.dim;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 46px;
+                height: 25px;
+                border-radius: 12.5px;
+                border-width: focus.has-focus ? 2px : 0px;
+                border-color: #ffffffa0;
+                background: root.checked ? Theme.ok : Theme.soft-hover;
+                animate background { duration: 180ms; easing: ease-out; }
+                Rectangle {
+                    x: root.checked ? parent.width - self.width - 2.5px : 2.5px;
+                    animate x { duration: 180ms; easing: ease-out; }
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 10px;
+                    background: white;
+                }
+            }
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.toggled(!root.checked); return accept; }
+            return reject;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+export component Slider inherits Rectangle {
+    in property <string> label;
+    in-out property <float> value; // 0..top
+    in property <float> top: 200;
+    callback moved(float);
+
+    height: 24px;
+    horizontal-stretch: 1;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.top;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.go(root.value + 5); }
+    accessible-action-decrement => { root.go(root.value - 5); }
+
+    function go(to: float) {
+        root.value = round(clamp(to, 0, root.top));
+        root.moved(root.value);
+    }
+    property <length> at: (root.width - 6px) * root.value / root.top;
+    background: Theme.soft;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: #ffffffa0;
+    Rectangle {
+        x: 0;
+        width: root.at + 6px;
+        border-radius: 9px;
+        background: touch.has-hover ? #ffffff5c : #ffffff48;
+        animate background { duration: Theme.quick; }
+    }
+    Rectangle {
+        x: root.at;
+        width: 6px;
+        border-radius: 3px;
+        background: white;
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.go(root.value - 5); return accept; }
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.go(root.value + 5); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: ew-resize;
+        function drag() { root.go((self.mouse-x - 3px) / (root.width - 6px) * root.top); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.drag(); } }
+        moved => { self.drag(); }
+    }
+}
+
+export component Meter inherits Rectangle {
+    in property <float> level; // 0..1
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.soft;
+    Rectangle {
+        x: 0;
+        width: parent.width * root.level;
+        border-radius: 2px;
+        background: Theme.ok;
+    }
+}
+
+export component Segments inherits Rectangle {
+    in property <int> level; // 0..24
+    height: 16px;
+    property <length> step: (self.width + 3px) / 24;
+    for i in 24: Rectangle {
+        x: i * root.step;
+        width: root.step - 3px;
+        height: 16px;
+        border-radius: 3px;
+        background: i >= root.level ? Theme.soft : i < 16 ? Theme.ok : i < 21 ? Theme.warn : Theme.live;
+    }
+}
+
+export component Line inherits Rectangle {
+    height: 1px;
+    background: #ffffff17;
+}
+
+/// Barra di scorrimento sottile, da affiancare a un Flickable.
+export component Bar inherits Rectangle {
+    in property <length> view; // altezza visibile
+    in property <length> content;
+    in-out property <length> offset; // content-y: da 0 in giù
+    width: 10px;
+    visible: root.content > root.view + 1px;
+    property <length> size: max(36px, root.view * (root.view / max(root.content, 1px)));
+    property <length> room: max(1px, root.view - root.size);
+    property <length> hidden: max(1px, root.content - root.view);
+    Rectangle {
+        x: parent.width - self.width - 1px;
+        y: root.room * clamp(-root.offset / root.hidden, 0, 1);
+        width: touch.has-hover || touch.pressed ? 8px : 4px;
+        animate width { duration: Theme.quick; }
+        height: root.size;
+        border-radius: self.width / 2;
+        background: touch.has-hover || touch.pressed ? #ffffff70 : #ffffff38;
+    }
+    touch := TouchArea {
+        property <length> grabbed;
+        function go() { root.offset = -clamp((self.mouse-y - self.grabbed) / root.room, 0, 1) * root.hidden; }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                self.grabbed = clamp(self.mouse-y - root.room * clamp(-root.offset / root.hidden, 0, 1), 0px, root.size);
+                self.go();
+            }
+        }
+        moved => { self.go(); }
+    }
+}
+
+export component Drop inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> current;
+    in property <bool> enabled: true;
+    horizontal-stretch: 0;
+    callback selected(int);
+    callback opened;
+
+    min-width: 130px;
+    min-height: 34px;
+    border-radius: 10px;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: #ffffffa0;
+    opacity: root.enabled ? 1 : 0.5;
+    background: touch.has-hover ? Theme.soft-hover : Theme.soft;
+    animate background { duration: Theme.quick; easing: ease-out; }
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.options[root.current];
+    accessible-action-default => { root.open(); }
+
+    function open() { root.opened(); popup.show(); }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Label {
+            text: root.options[root.current];
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 10px;
+                height: 6px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                stroke: Theme.dim;
+                stroke-width: 1.8px;
+                commands: "M 1 1 L 5 5 L 9 1";
+            }
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.open(); return accept; }
+            if (e.text == Key.DownArrow && root.current + 1 < root.options.length) { root.selected(root.current + 1); return accept; }
+            if (e.text == Key.UpArrow && root.current > 0) { root.selected(root.current - 1); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: min(340px, root.options.length * 34px + 12px);
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: #ffffff20;
+            list := Flickable {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content-height: root.options.length * 34px;
+                interactive: false;
+                for option[i] in root.options: Rectangle {
+                    y: i * 34px;
+                    height: 34px;
+                    border-radius: 8px;
+                    background: item.has-hover ? Theme.soft-hover : i == root.current ? Theme.soft : transparent;
+                    Label {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        text: option;
+                        overflow: elide;
+                    }
+                    item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.selected(i); popup.close(); }
+                    }
+                }
+            }
+            Bar {
+                x: parent.width - self.width - 1px;
+                y: 6px;
+                height: list.height;
+                view: list.height;
+                content: list.content-height;
+                offset <=> list.content-y;
+            }
+        }
+    }
+}
+
+export struct Sound {
+    title: string,
+    color: color,
+    x: length,
+    y: length,
+    width: length,
+    favorite: bool,
+    key: int, // tasto da 1 a 9, 0 = nessuno
+    playing: bool,
+    loading: bool,
+    progress: float,
+    shown: bool,
+}
+
+export component Tile inherits Rectangle {
+    in property <Sound> sound;
+    callback clicked;
+    callback starred;
+
+    property <length> grow: touch.pressed ? -3px : (touch.has-hover || star.has-hover ? 2.5px : 0px);
+    animate grow { duration: 130ms; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: sound.title;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        x: -root.grow;
+        y: -root.grow;
+        width: root.width + 2 * root.grow;
+        height: root.height + 2 * root.grow;
+        border-radius: 16px;
+        background: root.sound.color;
+        opacity: root.sound.loading ? 0.55 : 1;
+        clip: root.sound.playing;
+        if root.sound.playing: Rectangle {
+            x: 0;
+            width: parent.width * root.sound.progress;
+            border-radius: 16px;
+            background: #ffffff6b;
+        }
+        if root.sound.playing || focus.has-focus: Rectangle {
+            border-radius: 16px;
+            border-width: 3px;
+            border-color: white;
+        }
+        Text {
+            x: 12px;
+            y: 42px;
+            width: parent.width - 24px;
+            height: parent.height - 52px;
+            text: root.sound.title;
+            font-size: 14px;
+            font-weight: 700;
+            color: Theme.back;
+            wrap: word-wrap;
+            overflow: elide;
+            vertical-alignment: bottom;
+        }
+        if root.sound.key > 0: Rectangle {
+            x: 11px;
+            y: 11px;
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            background: #0000001f;
+            Text { text: root.sound.key; color: Theme.back; font-size: 12px; font-weight: 700; }
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    star := TouchArea {
+        x: parent.width - self.width - 2px;
+        y: 2px;
+        width: 38px;
+        height: 38px;
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.sound.favorite ? Tr.t("Togli dai preferiti") : Tr.t("Aggiungi ai preferiti");
+        accessible-action-default => { root.starred(); }
+        clicked => { root.starred(); }
+        Path {
+            property <length> size: star.has-hover ? 22px : 18px;
+            animate size { duration: 130ms; easing: ease-out; }
+            width: self.size;
+            height: self.size;
+            viewbox-width: 20;
+            viewbox-height: 20;
+            fill: root.sound.favorite ? Theme.back : transparent;
+            stroke: Theme.back;
+            stroke-width: 1.6px;
+            commands: "M 10.00 1.60 L 12.29 7.44 L 18.56 7.82 L 13.71 11.81 L 15.29 17.88 L 10.00 14.50 L 4.71 17.88 L 6.29 11.81 L 1.44 7.82 L 7.71 7.44 Z";
+        }
+    }
+}

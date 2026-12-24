@@ -6,3 +6,4 @@ lib/*.so
 lib/*.dll
 lib/*.part
 packaging/dist/
+/target/

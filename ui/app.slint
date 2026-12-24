@@ -1,0 +1,574 @@
+import { Theme, Tr, Label, Btn, Switch, Slider, Meter, Segments, Line, Bar, Drop, Tile, Sound } from "widgets.slint";
+export { Tr, Sound }
+
+export struct Chip { id: string, text: string, on: bool }
+
+component Strip inherits VerticalLayout {
+    in property <string> name;
+    in-out property <float> value;
+    in property <float> level;
+    in property <float> top: 200;
+    in property <bool> mutable;
+    in property <bool> muted;
+    in property <bool> meter: true;
+    callback moved(float);
+    callback mute;
+    spacing: 7px;
+    HorizontalLayout {
+        spacing: 8px;
+        Label { text: Tr.t(root.name); font-weight: 600; horizontal-stretch: 1; }
+        Label { text: round(root.value) + "%"; color: Theme.dim; }
+        if root.mutable: Btn {
+            text: Tr.t("Muta");
+            min-height: 24px;
+            font-size: 13px;
+            space: 12px;
+            checkable: true;
+            checked: root.muted;
+            checked-base: Theme.warn;
+            clicked => { root.mute(); }
+        }
+    }
+    Slider { label: Tr.t(root.name); value <=> root.value; top: root.top; moved(v) => { root.moved(v); } }
+    if root.meter: Meter { level: root.level; }
+}
+
+component Chips inherits Rectangle {
+    in property <[Chip]> chips;
+    callback toggled(string);
+    property <int> rows: ceil(root.chips.length / 3);
+    height: root.rows * 36px - 6px;
+    property <length> cell: (self.width - 12px) / 3;
+    for chip[i] in root.chips: Btn {
+        x: mod(i, 3) * (root.cell + 6px);
+        y: floor(i / 3) * 36px;
+        width: root.cell;
+        height: 30px;
+        min-width: 0;
+        text: chip.text;
+        font-size: 13px;
+        checkable: true;
+        checked: chip.on;
+        clicked => { root.toggled(chip.id); }
+    }
+}
+
+component Notice inherits Rectangle {
+    in property <color> tone;
+    in property <string> text;
+    vertical-stretch: 0;
+    Rectangle {
+        x: 0;
+        width: parent.width - 12px;
+        border-radius: 12px;
+        background: root.tone;
+    }
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        padding-right: 26px;
+        spacing: 10px;
+        Label { text: root.text; wrap: word-wrap; horizontal-stretch: 1; }
+        @children
+    }
+}
+
+/// Riquadro al centro, su sfondo oscurato, che entra ed esce con una dissolvenza.
+component Dialog inherits Rectangle {
+    in property <bool> open;
+    in property <length> card-width: 380px;
+    callback dismissed;
+    property <float> shown: root.open ? 1 : 0;
+    animate shown { duration: 170ms; easing: ease-out; }
+    visible: root.shown > 0;
+    background: #000000.with-alpha(root.shown * 0.62);
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: root.card-width;
+        height: content.preferred-height;
+        y: (parent.height - self.height) / 2 + (1 - root.shown) * 16px;
+        opacity: root.shown;
+        border-radius: 18px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: #ffffff17;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: 22px;
+            spacing: 16px;
+            @children
+        }
+    }
+}
+
+export component Main inherits Window {
+    in property <string> app-name: "PalMix";
+    title: root.app-name;
+    icon: @image-url("../packaging/icon.png");
+    background: Theme.back;
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 780px;
+    min-height: 480px;
+    default-font-size: 14px;
+
+    // stato
+    in property <bool> on;
+    in property <bool> power-busy;
+    in property <string> mic-name;
+    in property <string> error;
+    in property <string> xruns;
+    in property <float> mic-level;
+    in property <float> pc-level;
+    in property <float> sb-level;
+    in property <int> out-level;
+    // impostazioni
+    in-out property <float> mic-vol;
+    in-out property <float> pc-vol;
+    in-out property <float> sb-vol;
+    in-out property <float> intensity;
+    in property <bool> mic-muted;
+    in property <bool> pc-muted;
+    in property <bool> bypass;
+    in property <bool> monitor;
+    in property <bool> denoise;
+    in property <bool> denoise-full;
+    in property <bool> hear;
+    in property <bool> auto-on;
+    in property <[string]> mics;
+    in property <int> mic;
+    in property <[string]> apps;
+    in property <int> app;
+    in property <int> language;
+    in property <[Chip]> voices;
+    in property <[Chip]> effects;
+    // suoni
+    in-out property <int> source: 1; // preferiti, Myinstants, i miei
+    in property <[string]> lists;
+    in property <int> list;
+    in-out property <string> search <=> search-input.text;
+    in property <[Sound]> sounds;
+    in property <length> sounds-height;
+    in property <string> empty;
+    in property <bool> searching;
+    in property <string> retry;
+    in property <[string]> now;
+    in property <float> appear: 1;
+    in property <bool> fresh;
+    out property <length> board-width: grid.width;
+    out property <length> board-height: grid.height;
+    in-out property <length> board-offset <=> grid.content-y;
+    // avvisi e aggiornamenti
+    in property <string> setup-text;
+    in property <string> version-text;
+    in property <bool> updates-enabled;
+    in property <bool> checking;
+    in property <string> news;
+    in property <bool> news-full;
+    in property <bool> updating;
+    // finestre di dialogo
+    in-out property <bool> phone-open;
+    in property <bool> lan;
+    in property <image> qr;
+    in property <bool> has-qr;
+    in property <string> phone-text;
+    in-out property <bool> close-open;
+
+    callback power;
+    callback set-number(string, float);
+    callback set-switch(string, bool);
+    callback pick-mic(int);
+    callback pick-app(int);
+    callback pick-list(int);
+    callback pick-language(int);
+    callback refresh-devices;
+    callback chip(string);
+    callback pick-source(int);
+    callback searched;
+    callback layout;
+    callback play(int);
+    callback star(int);
+    callback stop-one(int);
+    callback stop-all;
+    callback add-files;
+    callback open-folder;
+    callback rescan;
+    callback load-more;
+    callback open-link(string);
+    callback check-update;
+    callback install-update;
+    callback open-phone;
+    callback set-lan(bool);
+    callback background-app;
+    callback quit;
+    callback digit(int);
+
+    public function focus-board() { keys.focus(); }
+
+    keys := FocusScope {
+        capture-key-pressed(e) => {
+            if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
+            if (e.text == Key.Escape) {
+                if (root.phone-open || root.close-open) { root.phone-open = false; root.close-open = false; } else { root.stop-all(); }
+                keys.focus();
+                return accept;
+            }
+            if (search-input.has-focus || root.phone-open || root.close-open) { return reject; }
+            if (e.text == "/") { search-input.focus(); return accept; }
+            if (e.text >= "1" && e.text <= "9") { root.digit(e.text.to-float()); return accept; }
+            return reject;
+        }
+
+        VerticalLayout {
+            // barra in alto
+            Rectangle {
+                height: 54px;
+                background: Theme.panel;
+                Label { x: 18px; text: "PalMix"; font-size: 16px; font-weight: 700; }
+                HorizontalLayout {
+                    x: max(100px, (parent.width - self.preferred-width) / 2);
+                    y: 10px;
+                    width: self.preferred-width;
+                    height: 34px;
+                    spacing: 4px;
+                    for text[i] in ["Preferiti", "Myinstants", "I miei suoni"]: Btn {
+                        text: Tr.t(text);
+                        checkable: true;
+                        checked: root.source == i;
+                        clicked => { root.source = i; root.pick-source(i); }
+                    }
+                }
+                Btn {
+                    x: parent.width - self.width - 14px;
+                    width: self.min-width;
+                    height: 34px;
+                    text: Tr.t("Usa il telefono");
+                    base: transparent;
+                    clicked => { root.open-phone(); }
+                }
+            }
+            HorizontalLayout {
+                // colonna dei comandi
+                Rectangle {
+                    width: 350px;
+                    background: Theme.panel;
+                    clip: true;
+                    side := Flickable {
+                        interactive: false;
+                        content-height: column.preferred-height;
+                        column := VerticalLayout {
+                            width: side.width;
+                            padding: 18px;
+                            padding-top: 6px;
+                            spacing: 11px;
+                            Btn {
+                                min-height: 48px;
+                                radius: 14px;
+                                weight: 700;
+                                fade: 260ms;
+                                enabled: !root.power-busy;
+                                text: root.on ? Tr.t("In onda") : Tr.t("Accendi il microfono");
+                                checked: root.on;
+                                base: Theme.text;
+                                base-hover: white;
+                                ink: Theme.back;
+                                checked-base: Theme.live;
+                                clicked => { root.power(); }
+                            }
+                            Label {
+                                text: root.on ? Tr.t("In Discord, OBS o nel gioco scegli il microfono ") + root.mic-name : Tr.t("Spento: gli altri non sentono PalMix");
+                                color: Theme.dim;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                            }
+                            Line { }
+                            Strip {
+                                name: "Microfono"; value <=> root.mic-vol; level: root.mic-level; mutable: true; muted: root.mic-muted;
+                                moved(v) => { root.set-number("mic_vol", v); }
+                                mute => { root.set-switch("mic_muted", !root.mic-muted); }
+                            }
+                            Drop {
+                                label: Tr.t("Quale microfono"); options: root.mics; horizontal-stretch: 1; current: root.mic;
+                                opened => { root.refresh-devices(); }
+                                selected(i) => { root.pick-mic(i); }
+                            }
+                            Switch { label: Tr.t("Togli il rumore di fondo"); checked: root.denoise; toggled(v) => { root.set-switch("denoise", v); } }
+                            if root.denoise: VerticalLayout {
+                                spacing: 7px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Btn {
+                                        text: Tr.t("Leggero"); horizontal-stretch: 1; min-height: 30px; font-size: 13px;
+                                        checkable: true; checked: !root.denoise-full;
+                                        clicked => { root.set-switch("denoise_full", false); }
+                                    }
+                                    Btn {
+                                        text: Tr.t("Completo"); horizontal-stretch: 1; min-height: 30px; font-size: 13px;
+                                        checkable: true; checked: root.denoise-full;
+                                        clicked => { root.set-switch("denoise_full", true); }
+                                    }
+                                }
+                                Label {
+                                    text: root.denoise-full ? Tr.t("Completo: toglie di più ma usa più processore e memoria.") : Tr.t("Leggero: adatto ai PC poco potenti.");
+                                    color: Theme.dim; font-size: 13px; wrap: word-wrap;
+                                }
+                            }
+                            Line { }
+                            Strip {
+                                name: "Audio del PC"; value <=> root.pc-vol; level: root.pc-level; mutable: true; muted: root.pc-muted;
+                                moved(v) => { root.set-number("pc_vol", v); }
+                                mute => { root.set-switch("pc_muted", !root.pc-muted); }
+                            }
+                            Drop {
+                                label: Tr.t("Quale app trasmettere"); options: root.apps; horizontal-stretch: 1; current: root.app;
+                                opened => { root.refresh-devices(); }
+                                selected(i) => { root.pick-app(i); }
+                            }
+                            Line { }
+                            Strip {
+                                name: "Suoni"; value <=> root.sb-vol; level: root.sb-level;
+                                moved(v) => { root.set-number("sb_vol", v); }
+                            }
+                            Switch { label: Tr.t("Sentili anche in cuffia"); checked: root.monitor; toggled(v) => { root.set-switch("monitor", v); } }
+                            Line { }
+                            HorizontalLayout {
+                                Label { text: Tr.t("Quello che sentono gli altri"); font-weight: 600; horizontal-stretch: 1; }
+                                if root.xruns != "": Label { text: root.xruns; color: Theme.dim; font-size: 13px; }
+                            }
+                            Segments { level: root.out-level; }
+                            Btn {
+                                text: Tr.t("Solo la mia voce"); checkable: true; checked: root.bypass; checked-base: Theme.warn;
+                                clicked => { root.set-switch("bypass", !root.bypass); }
+                            }
+                            Line { }
+                            Label { text: Tr.t("Cambia voce"); font-weight: 600; }
+                            Switch { label: Tr.t("Senti la tua voce in cuffia"); checked: root.hear; toggled(v) => { root.set-switch("hear", v); } }
+                            if root.hear: Label {
+                                text: root.on ? Tr.t("Usa le cuffie, con le casse fischia. Se premi Muta ti senti solo tu.") : Tr.t("Accendi il microfono per sentirti.");
+                                color: Theme.dim; wrap: word-wrap;
+                            }
+                            Chips { chips: root.voices; toggled(id) => { root.chip(id); } }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Label { text: Tr.t("Effetti"); font-weight: 600; }
+                                Label { text: Tr.t("puoi sommarli"); color: Theme.dim; }
+                            }
+                            Chips { chips: root.effects; toggled(id) => { root.chip(id); } }
+                            Strip { name: "Intensità"; value <=> root.intensity; top: 100; meter: false; moved(v) => { root.set-number("intensity", v); } }
+                            Line { }
+                            Switch { label: Tr.t("Accendi il microfono all'avvio di PalMix"); checked: root.auto-on; toggled(v) => { root.set-switch("auto_on", v); } }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Label { text: Tr.t("Lingua"); color: Theme.dim; horizontal-stretch: 1; }
+                                Drop {
+                                    label: Tr.t("Lingua"); options: [Tr.t("Come il sistema"), "Italiano", "English"]; current: root.language;
+                                    min-width: 160px;
+                                    selected(i) => { root.pick-language(i); }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Label { text: root.version-text; color: Theme.dim; wrap: word-wrap; horizontal-stretch: 1; }
+                                if root.updates-enabled: Btn { text: Tr.t("Cerca aggiornamenti"); font-size: 13px; enabled: !root.checking; clicked => { root.check-update(); } }
+                            }
+                        }
+                    }
+                    Bar {
+                        x: parent.width - self.width;
+                        height: side.height;
+                        view: side.height;
+                        content: side.content-height;
+                        offset <=> side.content-y;
+                    }
+                }
+                // suoni
+                Rectangle {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding-top: 14px;
+                        padding-left: 18px;
+                        padding-right: 6px;
+                        spacing: 12px;
+                        if root.setup-text != "": Notice {
+                            tone: #4a3a17;
+                            text: root.setup-text;
+                            Btn { text: Tr.t("Scarica VB-CABLE"); base: Theme.warn; base-hover: Theme.warn.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("cable"); } }
+                        }
+                        if root.news != "": Notice {
+                            tone: #17352a;
+                            text: root.news;
+                            Btn { text: root.news-full ? Tr.t("Scarica") : Tr.t("Novità"); base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("update"); } }
+                            if !root.news-full: Btn {
+                                text: root.updating ? Tr.t("Aggiorno…") : Tr.t("Aggiorna e riavvia"); enabled: !root.updating;
+                                base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px;
+                                clicked => { root.install-update(); }
+                            }
+                        }
+                        if root.error != "": Notice { tone: #4a1d1b; text: root.error; }
+                        HorizontalLayout {
+                            height: 38px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-height: 38px;
+                                border-radius: 12px;
+                                background: search-input.has-focus ? #ffffff1e : Theme.soft;
+                                animate background { duration: Theme.quick; }
+                                TouchArea { mouse-cursor: text; clicked => { search-input.focus(); } }
+                                search-input := TextInput {
+                                    x: 14px;
+                                    width: parent.width - 52px;
+                                    height: parent.height;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    font-size: 14px;
+                                    color: Theme.text;
+                                    selection-background-color: #5b8cff;
+                                    accessible-role: text-input;
+                                    accessible-label: hint.text;
+                                    edited => { root.searched(); }
+                                }
+                                hint := Label {
+                                    x: 14px;
+                                    width: parent.width - 24px;
+                                    overflow: elide;
+                                    visible: search-input.text == "" && search-input.preedit-text == "";
+                                    text: root.source == 0 ? Tr.t("Cerca nei preferiti") : root.source == 1 ? Tr.t("Cerca in tutto Myinstants") : Tr.t("Cerca nei miei suoni");
+                                    color: Theme.dim;
+                                }
+                                if search-input.text != "": TouchArea {
+                                    x: parent.width - 36px;
+                                    width: 32px;
+                                    mouse-cursor: pointer;
+                                    clicked => { search-input.text = ""; root.searched(); search-input.focus(); }
+                                    Label { text: "×"; color: Theme.dim; font-size: 20px; }
+                                }
+                            }
+                            if root.source == 1: Drop {
+                                label: Tr.t("Elenchi di Myinstants"); options: root.lists; current: root.list; width: 200px;
+                                enabled: search-input.text == "";
+                                selected(i) => { root.pick-list(i); }
+                            }
+                            if root.source == 2: Btn { text: Tr.t("Aggiungi file"); clicked => { root.add-files(); } }
+                            if root.source == 2: Btn { text: Tr.t("Apri cartella"); clicked => { root.open-folder(); } }
+                            if root.source == 2: Btn { text: Tr.t("Aggiorna"); clicked => { root.rescan(); } }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            clip: true;
+                            grid := Flickable {
+                                x: 0;
+                                width: parent.width - 12px;
+                                interactive: false;
+                                content-height: root.sounds-height + (root.retry != "" ? 60px : 0px);
+                                changed content-y => { root.layout(); }
+                                changed width => { root.layout(); }
+                                changed height => { root.layout(); }
+                                Rectangle {
+                                    y: (1 - self.shift) * 12px;
+                                    height: grid.content-height;
+                                    property <float> shift: root.appear;
+                                    animate shift { duration: root.fresh ? 0ms : 200ms; easing: ease-out; }
+                                    opacity: self.shift;
+                                    for sound[i] in root.sounds: Tile {
+                                        x: sound.x;
+                                        y: sound.y;
+                                        width: sound.width;
+                                        height: 118px;
+                                        visible: sound.shown;
+                                        sound: sound;
+                                        clicked => { root.play(i); keys.focus(); }
+                                        starred => { root.star(i); keys.focus(); }
+                                    }
+                                    if root.retry != "": Btn {
+                                        x: (parent.width - self.width) / 2;
+                                        y: root.sounds-height + 10px;
+                                        width: self.min-width;
+                                        height: 36px;
+                                        text: root.retry;
+                                        clicked => { root.load-more(); }
+                                    }
+                                    if root.empty != "": Label {
+                                        x: 6px;
+                                        y: 6px;
+                                        width: min(480px, parent.width - 12px);
+                                        text: root.empty;
+                                        color: Theme.dim;
+                                        font-size: 16px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            Bar {
+                                x: parent.width - self.width;
+                                height: grid.height;
+                                view: grid.height;
+                                content: grid.content-height;
+                                offset <=> grid.content-y;
+                            }
+                        }
+                    }
+                    // suoni in corso: la barra sale quando ce n'è almeno uno
+                    Rectangle {
+                        property <bool> open: root.now.length > 0;
+                        property <float> up: self.open ? 1 : 0;
+                        animate up { duration: 190ms; easing: ease-out; }
+                        visible: self.up > 0;
+                        x: parent.width - self.width - 26px;
+                        y: parent.height - (self.height + 18px) * self.up;
+                        width: min(bar.preferred-width, parent.width - 40px);
+                        height: 50px;
+                        border-radius: 16px;
+                        background: Theme.card;
+                        clip: true;
+                        bar := HorizontalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            for name[i] in root.now: Btn { text: name; max-width: 190px; min-width: 60px; horizontal-stretch: 1; clicked => { root.stop-one(i); } }
+                            Btn { text: Tr.t("Ferma tutto"); base: Theme.text; base-hover: white; ink: Theme.back; weight: 700; clicked => { root.stop-all(); } }
+                        }
+                    }
+                }
+            }
+        }
+
+        Dialog {
+            open: root.phone-open;
+            dismissed => { root.phone-open = false; }
+            Label { text: Tr.t("Usa il telefono come soundboard"); font-size: 16px; font-weight: 700; }
+            Switch { label: Tr.t("Permetti l'accesso dalla rete di casa"); checked: root.lan; toggled(v) => { root.set-lan(v); } }
+            if root.has-qr: Rectangle {
+                height: 330px;
+                border-radius: 12px;
+                background: white;
+                Image { width: 330px; height: 330px; source: root.qr; image-rendering: pixelated; }
+            }
+            Label { text: root.phone-text; color: Theme.dim; wrap: word-wrap; }
+            Btn { text: Tr.t("Chiudi"); clicked => { root.phone-open = false; } }
+        }
+        Dialog {
+            open: root.close-open;
+            card-width: 470px;
+            dismissed => { root.close-open = false; }
+            Label { text: Tr.t("Chiudere PalMix?"); font-size: 18px; font-weight: 700; }
+            Label {
+                text: Tr.t("Puoi lasciarlo in sottofondo e continuare a usarlo dal telefono. Per riaprirlo, avvialo di nuovo dal menu.");
+                wrap: word-wrap;
+            }
+            if root.on: Label {
+                text: Tr.t("Se lo chiudi, il microfono virtuale si spegne e gli altri non ti sentono più.");
+                color: Theme.dim;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Btn { text: Tr.t("Annulla"); clicked => { root.close-open = false; } }
+                Btn { text: Tr.t("Chiudi PalMix"); base: #ff5a4f40; base-hover: #ff5a4f70; clicked => { root.quit(); } }
+                Btn { text: Tr.t("Lascia in sottofondo"); base: Theme.text; base-hover: white; ink: Theme.back; weight: 600; clicked => { root.close-open = false; root.background-app(); } }
+            }
+        }
+    }
+}

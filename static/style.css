@@ -113,6 +113,7 @@ output { color: var(--dim); font-variant-numeric: tabular-nums; }
 #local-tools button { background: var(--fill); color: var(--text); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
+#online { overflow-anchor: none; }
 .tile { position: relative; display: grid; --pad: var(--c); }
 /* stessa luminosità per tutti: tinte vivaci ma in armonia, e testo sempre leggibile */
 @supports (color: oklch(from red l c h)) { .tile { --pad: oklch(from var(--c) .76 min(c, .15) h); } }

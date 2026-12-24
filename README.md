@@ -9,12 +9,14 @@ the input in Discord, OBS or any game, and everyone hears the result.
 
 - **Voice changer**: 14 voices (demon, chipmunk, ghost, drunk, whisper…) and 12 effects you can combine
   (echo, megaphone, phone call, underwater, stadium…).
-- **Noise removal**: fans, keyboard and hiss disappear, your voice stays. It runs entirely on your PC.
+- **Noise removal**: fans, keyboard and hiss disappear, your voice stays. It runs entirely on your PC, in a light version
+  for slow computers and a full one that removes more.
 - **Soundboard**: search all of Myinstants and play sounds instantly, or add your own MP3 and WAV files.
 - **Share one app**: let others hear a video or music while you talk.
 - **Hear yourself**: listen to your changed voice in your headphones, even while muted for everyone else.
-- **Built-in updates**: one click, less than 1 MB, no reinstalling.
+- **Built-in updates**: one click, no reinstalling.
 - **Phone remote**: scan a QR code and control everything from your phone.
+- **Light**: a native app written in Rust, about 30 MB of memory and no graphics card needed.
 - **No account needed**, and no data collection. English and Italian.
 
 ```
@@ -29,12 +31,12 @@ Download the file for your system from the **Releases** page.
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-1.8.0.flatpak` | `flatpak install --user PalMix-1.8.0.flatpak` |
-| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_1.8.0_amd64.deb` | `sudo apt install ./palmix_1.8.0_amd64.deb` |
-| Any Linux with PipeWire | `PalMix-1.8.0-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
-| Windows 10/11 | `PalMix-1.8.0-setup.exe` | double-click |
+| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-2.0.0.flatpak` | `flatpak install --user PalMix-2.0.0.flatpak` |
+| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_2.0.0_amd64.deb` | `sudo apt install ./palmix_2.0.0_amd64.deb` |
+| Any Linux with PipeWire | `PalMix-2.0.0-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
+| Windows 10/11 | `PalMix-2.0.0-setup.exe` | double-click |
 
-**Linux** needs PipeWire (the default on current distributions) and WebKitGTK 6, which the Flatpak already includes.
+**Linux** needs PipeWire, the default on current distributions.
 
 **Windows is experimental**: it has had little testing on real PCs, so feedback is welcome. The virtual
 microphone comes from [VB-CABLE](https://vb-audio.com/Cable/), a free driver you install separately; in
@@ -51,7 +53,7 @@ Good to know:
 - Click a sound to play it, click again to stop it. **Esc** stops them all, **1–9** play your first nine
   favorites, **/** opens the search.
 - Turn off Discord's own noise suppression (Krisp): it mistakes music and effects for noise. Use PalMix's
-  instead, which only touches your voice and adds about 35 ms of delay.
+  instead, which only touches your voice (the full version adds about 35 ms of delay).
 - Don't choose Discord as the shared app, or others will hear themselves.
 - When you close the window you can quit PalMix or keep it running in the background.
 - PalMix looks for new versions on GitHub when it starts and every six hours. Nothing is installed until you press
@@ -66,31 +68,33 @@ connect, open the port until the next firewall restart:
 
     sudo firewall-cmd --add-port=8000/tcp
 
-## Run from source
+## Build
 
-On Linux, with Python 3, PipeWire's JACK library and WebKitGTK 6:
+On Linux, with [Rust](https://rustup.rs) and the fontconfig headers (`libfontconfig1-dev`, `fontconfig-devel`):
 
-    bash run.sh          # opens PalMix; settings and sounds stay in this folder
-    bash run.sh clean    # removes a virtual microphone left behind by a crash
+    bash lib/fetch.sh linux                  # full noise removal
+    PALMIX_BASE=. cargo run --release
+    cargo run --release -- --clean           # removes a virtual microphone left behind by a crash
 
-To build the packages you need podman, flatpak and the GNOME 51 runtime:
+To build the packages you need podman, flatpak and the Freedesktop 25.08 runtime:
 
     bash packaging/build.sh                 # all of them
     bash packaging/build.sh zip deb         # only some
 
-Every release must include `PalMix-X.Y.Z-update-rN.zip` (the `update` target): it's what the built-in updater
-downloads. The version and `N` are set in `palmix/__init__.py`.
+Every release must include the two `PalMix-X.Y.Z-update-rN-*.gz` files (the `update` target): they're what the built-in
+updater downloads. The version is in `Cargo.toml`, `N` is `RUNTIME` in `src/updates.rs`.
 
-The backend is Python (FastAPI, pedalboard), the interface is plain HTML and JavaScript. Code comments are in
-Italian. Translations live in `palmix/i18n.py` and `static/i18n.js`.
+The window is made with [Slint](https://slint.dev) (`ui/`), the phone page is plain HTML and JavaScript (`static/`). Code
+comments are in Italian. Translations live in `src/en.rs` and `static/i18n.js`.
 
-If you hear crackling: `PIPEWIRE_LATENCY=512/48000 bash run.sh`.
+If you hear crackling: `PIPEWIRE_LATENCY=512/48000 palmix`.
 
 ## License
 
-[GPL-3.0](LICENSE), as required by pedalboard. Noise removal is
-[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 (MIT/Apache); the Geist font is OFL. The packages
-include Python and the libraries in `requirements.txt`, each under its own license.
+[GPL-3.0](LICENSE). Noise removal is [RNNoise](https://github.com/xiph/rnnoise) through
+[nnnoiseless](https://github.com/jneem/nnnoiseless) (BSD) and
+[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 (MIT/Apache); the Geist font is OFL. The other libraries are
+listed with their licenses in `LICENSES-THIRD-PARTY.txt`, inside the packages.
 
 PalMix is not affiliated with Myinstants, Discord, Voicemod, Krisp or VB-Audio. Sounds on Myinstants belong
 to their respective authors.

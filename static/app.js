@@ -268,13 +268,42 @@ addEventListener("drop", e => { if (hasFiles(e)) { e.preventDefault(); $("drop")
 
 // --- Myinstants: si carica una pagina alla volta, scorrendo ---
 
-const online = { page: 0, run: 0, busy: false, seen: new Set() };
+const online = { page: 0, run: 0, busy: false, seen: new Set(), items: [], tiles: new Map() };
+
+// Nella pagina ci sono solo i riquadri vicini a quelli visibili: gli altri li sostituisce uno
+// spazio vuoto della stessa altezza. Scorrendo a lungo, altrimenti, la memoria crescerebbe senza fine.
+function showOnlineTiles() {
+  if (source !== "online") return;
+  const grid = $("online"), { items, tiles } = online;
+  if (!items.length) { tiles.clear(); grid.replaceChildren(); grid.style.padding = ""; return; }
+  if (!grid.firstChild) grid.append(tileOf(items[0]));
+  const box = grid.firstChild.getBoundingClientRect(), style = getComputedStyle(grid);
+  if (!box.height) return; // sezione nascosta
+  const columns = style.gridTemplateColumns.split(" ").length, row = box.height + parseFloat(style.rowGap);
+  const rows = Math.ceil(items.length / columns), top = grid.getBoundingClientRect().top;
+  const last = Math.max(1, Math.min(rows, Math.ceil((innerHeight - top) / row) + 4));
+  const first = Math.max(0, Math.min(last - 1, Math.floor(-top / row) - 4));
+  const wanted = items.slice(first * columns, last * columns);
+  const now = new Set(wanted.map(i => i.id));
+  for (const [id, tile] of tiles) if (!now.has(id)) { tile.remove(); tiles.delete(id); }
+  wanted.forEach((item, i) => {
+    const tile = tileOf(item);
+    if (grid.children[i] !== tile) grid.insertBefore(tile, grid.children[i] || null);
+  });
+  grid.style.padding = `${first * row}px 0 ${(rows - last) * row}px`;
+}
+function tileOf(item) {
+  if (!online.tiles.has(item.id)) online.tiles.set(item.id, soundTile(item));
+  return online.tiles.get(item.id);
+}
+addEventListener("scroll", showOnlineTiles, { passive: true }); // il browser lo manda al massimo una volta per fotogramma
+addEventListener("resize", showOnlineTiles);
 
 async function loadOnline(restart) {
   if (restart) {
-    Object.assign(online, { page: 0, busy: false, seen: new Set() });
+    Object.assign(online, { page: 0, busy: false, seen: new Set(), items: [] });
     online.run++; // le risposte alla ricerca precedente vanno ignorate
-    $("online").replaceChildren();
+    showOnlineTiles();
     showEmpty("");
   }
   if (online.busy || source !== "online") return;
@@ -288,7 +317,8 @@ async function loadOnline(restart) {
     const items = await api("online?" + q);
     if (run !== online.run) return;
     online.page++;
-    $("online").append(...items.filter(i => !online.seen.has(i.id) && online.seen.add(i.id)).map(soundTile));
+    online.items.push(...items.filter(i => !online.seen.has(i.id) && online.seen.add(i.id)));
+    showOnlineTiles();
     if (source === "online") {
       $("more").hidden = !items.length;
       showEmpty(online.seen.size ? "" : T("Myinstants non ha suoni con questo nome."));
@@ -390,7 +420,7 @@ function showView(view) {
   document.body.dataset.view = view;
   for (const b of document.querySelectorAll(".views button")) b.setAttribute("aria-pressed", b.dataset.go === view);
 }
-for (const b of document.querySelectorAll(".views button")) b.onclick = () => { showView(b.dataset.go); scrollTo(0, 0); };
+for (const b of document.querySelectorAll(".views button")) b.onclick = () => { showView(b.dataset.go); scrollTo(0, 0); showOnlineTiles(); };
 showView("board");
 
 // --- telefono -------------------------------------------------------------------

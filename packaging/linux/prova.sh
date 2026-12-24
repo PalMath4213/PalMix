@@ -4,6 +4,5 @@
 set -euo pipefail
 here="$(dirname "$(readlink -f "$0")")"
 export PALMIX_NAME=PalMixProva PALMIX_APP_ID=org.palmix.Prova
-export PALMIX_CONFIG="$here/dati/config.json" PALMIX_SOUNDS="$here/dati/sounds" PALMIX_WINDOW="$here/dati/finestra"
-export PYTHONDONTWRITEBYTECODE=1
-exec "$here/programma/python/bin/python3" -s -m palmix --port 8020 "$@"
+export PALMIX_CONFIG="$here/dati/config.json" PALMIX_SOUNDS="$here/dati/sounds"
+exec "$here/programma/palmix" --port 8020 "$@"

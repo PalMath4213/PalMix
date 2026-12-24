@@ -16,10 +16,10 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 
 | Sistema | File | Come |
 |---|---|---|
-| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-1.8.0.flatpak` | `flatpak install --user PalMix-1.8.0.flatpak` |
-| Debian, Ubuntu, Mint | `palmix_1.8.0_amd64.deb` | `sudo apt install ./palmix_1.8.0_amd64.deb` |
-| Qualsiasi Linux con PipeWire | `PalMix-1.8.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
-| Windows 10/11 | `PalMix-1.8.0-setup.exe` | doppio clic |
+| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.0.flatpak` | `flatpak install --user PalMix-2.0.0.flatpak` |
+| Debian, Ubuntu, Mint | `palmix_2.0.0_amd64.deb` | `sudo apt install ./palmix_2.0.0_amd64.deb` |
+| Qualsiasi Linux con PipeWire | `PalMix-2.0.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Windows 10/11 | `PalMix-2.0.0-setup.exe` | doppio clic |
 
 Su Windows il microfono virtuale lo fornisce [VB-CABLE](https://vb-audio.com/Cable/), un driver
 gratuito da installare a parte. In Discord scegli `CABLE Output` come ingresso. L'installer non è
@@ -31,10 +31,7 @@ cartella utente: il pulsante **Apri cartella** la mostra.
 PalMix si apre in una finestra sua. Con la X scegli se chiuderlo, spegnendo anche il microfono virtuale,
 o lasciarlo in sottofondo: resta acceso e comandabile dal telefono, e torna aprendolo dal menu.
 Dal browser del PC non si può usare: risponde solo alla sua finestra (e al
-telefono, se lo colleghi). Serve WebKitGTK 6 su Linux, WebView2 su Windows.
-
-Per usarlo direttamente da questa cartella, senza installare: `bash run.sh`.
-Se un aggiornamento di Bazzite cambia versione di Python, cancella `.venv` e rilancia `run.sh`.
+telefono, se lo colleghi). È un programma nativo scritto in Rust: circa 30 MB di memoria, niente scheda video.
 
 PalMix parla italiano e inglese: segue la lingua del sistema, oppure la scegli in fondo alla colonna dei comandi.
 
@@ -45,23 +42,24 @@ PalMix parla italiano e inglese: segue la lingua del sistema, oppure la scegli i
 3. Per far sentire un video, avvialo e scegli il browser come app del PC.
 
 - **Togli il rumore di fondo**: ventole, tastiera e fruscii spariscono, la voce resta. Agisce solo sul tuo
-  microfono e aggiunge circa 35 ms di ritardo.
+  microfono. *Leggero* va bene per i PC poco potenti; *Completo* toglie di più, ma usa circa 140 MB in più e
+  aggiunge circa 35 ms di ritardo.
 - **Cambia voce**: una voce alla volta (donna, demone, alieno…), più gli effetti che vuoi, che si sommano.
   *Intensità* li regola tutti insieme.
 - **Senti la tua voce in cuffia**: ti ascolti come ti sentono gli altri. Se premi *Muta* ti senti solo tu,
   comodo per provare le voci.
-- **Aggiornamenti**: PalMix li cerca su GitHub all'avvio e ogni sei ore. Premi *Aggiorna e riavvia*: scarica
-  meno di 1 MB, senza reinstallare. Se cambiano anche le librerie, ti manda al pacchetto completo.
+- **Aggiornamenti**: PalMix li cerca su GitHub all'avvio e ogni sei ore. Premi *Aggiorna e riavvia*: non serve
+  reinstallare. Se cambia anche il resto, ti manda al pacchetto completo.
 - **Myinstants**: tutti i suoni del sito. Cerchi o scorri, clicchi e il suono si scarica al momento,
   solo in memoria. Serve internet.
 - **Preferiti**: i suoni con la stella, uguali su PC e telefono. I tasti **1–9** suonano i primi nove.
-- **I miei suoni**: trascina qui i file audio, oppure copiali nella cartella `sounds/`.
+- **I miei suoni**: premi *Aggiungi file*. Su Windows puoi anche trascinarli nella finestra.
 - Clicca un suono per avviarlo, cliccalo di nuovo per fermarlo. **Esc** li ferma tutti, **/** apre la ricerca.
 - L'esclusione dell'app vale solo per il microfono virtuale: tu continui a sentirla.
 - In Discord disattiva la soppressione del rumore (Krisp): scambia musica ed effetti per rumore. Usa quella
   di PalMix, che non tocca suoni e app.
 - Non scegliere Discord come app del PC: gli altri sentirebbero la propria voce.
-- Dopo un crash: `bash run.sh clean`, oppure riapri PalMix.
+- Dopo un crash: `palmix --clean`, oppure riapri PalMix.
 
 ## Dal telefono
 
@@ -86,31 +84,36 @@ I collegamenti fatti a mano si perdono quando il browser riapre il flusso audio.
 
 ## Struttura
 
-    run.sh                      avvio dalla cartella, pulizia
-    palmix/engine.py            mixer in tempo reale e soundboard
-    palmix/effects.py           effetti voce
-    palmix/denoise.py           rimozione del rumore (libreria in lib/)
-    palmix/online.py            catalogo Myinstants
-    palmix/server.py            API e impostazioni
-    palmix/window*.py           finestra dell'app, in un processo separato
-    palmix/__init__.py          versione, scelta tra codice installato e aggiornamento
-    palmix/updates.py           aggiornatore
-    palmix/i18n.py              traduzioni (quelle della pagina in static/i18n.js)
-    palmix/paths.py             dove stanno suoni e impostazioni
-    palmix/backend_linux.py     audio su PipeWire (con pipewire.py)
-    palmix/backend_windows.py   audio su Windows (con ring.py)
-    static/                     interfaccia web
-    sounds/                     i tuoi suoni
+    src/main.rs                 avvio
+    src/engine.rs               mixer in tempo reale e soundboard
+    src/effects.rs              effetti voce
+    src/denoise.rs              rimozione del rumore, leggera e completa (libreria in lib/)
+    src/decode.rs               lettura di MP3 e WAV
+    src/online.rs               catalogo Myinstants
+    src/core.rs, settings.rs    comandi e impostazioni
+    src/ui.rs, ui/              finestra
+    src/server.rs, static/      pagina per il telefono
+    src/updates.rs              aggiornatore
+    src/i18n.rs, en.rs          traduzioni (quelle della pagina in static/i18n.js)
+    src/backend_linux.rs        audio su PipeWire
+    src/backend_windows.rs      audio su Windows
+    examples/                   programmi di prova per effetti e finestra
     packaging/build.sh          crea i pacchetti
 
+Per compilarlo servono Rust e gli header di fontconfig (`fontconfig-devel`, `libfontconfig1-dev`):
+
+    bash lib/fetch.sh linux
+    PALMIX_BASE=. cargo run --release
+
 Latenza su Linux: il blocco richiesto è di 256 campioni (5,3 ms). Se senti gracchiare:
-`PIPEWIRE_LATENCY=512/48000 bash run.sh`.
+`PIPEWIRE_LATENCY=512/48000 palmix`.
 
 ## Licenze
 
-PalMix è distribuito con licenza [GPL-3.0](LICENSE), richiesta da pedalboard. La rimozione del rumore è
-[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 (MIT/Apache), il font Geist è OFL. I pacchetti
-includono Python e le librerie di `requirements.txt`, ognuna con la sua licenza.
+PalMix è distribuito con licenza [GPL-3.0](LICENSE). La rimozione del rumore è
+[RNNoise](https://github.com/xiph/rnnoise) tramite [nnnoiseless](https://github.com/jneem/nnnoiseless) (BSD) e
+[DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) 0.5.6 (MIT/Apache), il font Geist è OFL. Le altre librerie sono
+elencate con le loro licenze in `LICENSES-THIRD-PARTY.txt`, dentro i pacchetti.
 
 PalMix non è affiliato a Myinstants, Discord, Voicemod, Krisp o VB-Audio. I suoni di Myinstants
 appartengono ai rispettivi autori.
