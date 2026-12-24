@@ -34,9 +34,17 @@ Download the file for your system from the **Releases** page.
 | Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-2.0.0.flatpak` | `flatpak install --user PalMix-2.0.0.flatpak` |
 | Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_2.0.0_amd64.deb` | `sudo apt install ./palmix_2.0.0_amd64.deb` |
 | Any Linux with PipeWire | `PalMix-2.0.0-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
+| Any Linux with PipeWire, **without installing** | `PalMix-2.0.0-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
 | Windows 10/11 | `PalMix-2.0.0-setup.exe` | double-click |
 
-**Linux** needs PipeWire, the default on current distributions.
+**Linux** needs PipeWire, the default on current distributions. The zip and the AppImage also use a few of its tools,
+which may be missing:
+
+- Fedora: `sudo dnf install pipewire-utils pulseaudio-utils pipewire-jack-audio-connection-kit`
+- Debian, Ubuntu: `sudo apt install pipewire-bin pipewire-pulse pulseaudio-utils pipewire-jack`
+- Arch: `sudo pacman -S pipewire-pulse pipewire-jack libpulse`
+
+To remove the AppImage, delete the file. Sounds and settings stay in `~/.local/share/palmix` and `~/.config/palmix`.
 
 **Windows is experimental**: it has had little testing on real PCs, so feedback is welcome. The virtual
 microphone comes from [VB-CABLE](https://vb-audio.com/Cable/), a free driver you install separately; in

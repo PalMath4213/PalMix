@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crea i pacchetti in packaging/dist.
 #   ./packaging/build.sh                 tutti
-#   ./packaging/build.sh zip deb         solo alcuni (zip deb flatpak exe update)
+#   ./packaging/build.sh zip deb         solo alcuni (zip deb flatpak appimage exe update)
 #   ./packaging/build.sh prova           cartella da provare senza installare
 # Servono: python3, curl, podman, flatpak con org.freedesktop.Platform 25.08.
 set -euo pipefail
@@ -19,7 +19,7 @@ cache="${PALMIX_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/palmix-build}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "${work:?}"' EXIT
 mkdir -p "$dist" "$cache"
-[ $# -gt 0 ] || set -- zip deb flatpak exe update
+[ $# -gt 0 ] || set -- zip deb flatpak appimage exe update
 
 tool() {  # compile|tools, comando nel contenitore; il progetto si legge soltanto
   local image=localhost/palmix-$1
@@ -49,7 +49,7 @@ app_files() {  # destinazione, target, eseguibile, libreria antirumore, sistema
 }
 
 LINUX=x86_64-unknown-linux-gnu
-linux_payload() {  # uguale per zip, deb e flatpak
+linux_payload() {  # uguale per zip, deb, flatpak e AppImage
   [ -d "$work/linux" ] || app_files "$work/linux" $LINUX palmix libdeep_filter.so linux
 }
 
@@ -127,6 +127,29 @@ make_flatpak() {
   flatpak build-export "$work/repo" "$d" stable >/dev/null
   flatpak build-bundle "$work/repo" "$dist/PalMix-$VERSION.flatpak" $ID stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+make_appimage() {  # un file solo: il runtime ufficiale (fisso) seguito dal programma compresso
+  linux_payload
+  local d="$work/appimage" runtime="$cache/appimage-runtime-20251108"
+  local out="$dist/PalMix-$VERSION-x86_64.AppImage"
+  if [ ! -f "$runtime" ]; then
+    curl -fL --retry 3 -o "$runtime.part" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+    echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $runtime.part" | sha256sum -c --quiet
+    mv "$runtime.part" "$runtime"
+  fi
+  mkdir "$d"
+  cp -r "$work/linux/." "$d/"
+  cat "$here/linux/appimage-LICENSE.txt" >> "$d/LICENSES-THIRD-PARTY.txt"
+  { cat "$here/linux/$ID.desktop"; echo "X-AppImage-Version=$VERSION"; } > "$d/$ID.desktop"
+  cp "$here/icon.png" "$d/$ID.png"
+  ln -s $ID.png "$d/.DirIcon"
+  ln -s palmix "$d/AppRun"
+  chmod -R u=rwX,go=rX "$d"
+  tool tools mksquashfs /work/appimage /work/appimage.squashfs -root-owned -noappend -no-progress -quiet \
+    -comp zstd -Xcompression-level 22 -b 1M
+  cat "$runtime" "$work/appimage.squashfs" > "$out"
+  chmod 755 "$out"
 }
 
 make_update() {  # solo il programma: lo scarica l'aggiornatore integrato

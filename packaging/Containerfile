@@ -4,6 +4,6 @@ FROM docker.io/library/rust:1-bullseye AS compile
 RUN rustup target add x86_64-pc-windows-gnu
 RUN apt-get update && apt-get install -y --no-install-recommends mingw-w64 libfontconfig1-dev pkg-config && rm -rf /var/lib/apt/lists/*
 
-# Per creare .deb e .exe
+# Per creare .deb, .exe e .AppImage
 FROM docker.io/library/debian:trixie AS tools
-RUN apt-get update && apt-get install -y --no-install-recommends nsis dpkg-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends nsis dpkg-dev squashfs-tools && rm -rf /var/lib/apt/lists/*

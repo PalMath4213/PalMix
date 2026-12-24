@@ -19,7 +19,16 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 | Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.0.flatpak` | `flatpak install --user PalMix-2.0.0.flatpak` |
 | Debian, Ubuntu, Mint | `palmix_2.0.0_amd64.deb` | `sudo apt install ./palmix_2.0.0_amd64.deb` |
 | Qualsiasi Linux con PipeWire | `PalMix-2.0.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.0-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
 | Windows 10/11 | `PalMix-2.0.0-setup.exe` | doppio clic |
+
+Lo zip e l'AppImage usano alcuni strumenti di PipeWire, che potrebbero mancare:
+
+- Fedora: `sudo dnf install pipewire-utils pulseaudio-utils pipewire-jack-audio-connection-kit`
+- Debian, Ubuntu: `sudo apt install pipewire-bin pipewire-pulse pulseaudio-utils pipewire-jack`
+- Arch: `sudo pacman -S pipewire-pulse pipewire-jack libpulse`
+
+Per togliere l'AppImage basta cancellare il file. Suoni e impostazioni restano in `~/.local/share/palmix` e `~/.config/palmix`.
 
 Su Windows il microfono virtuale lo fornisce [VB-CABLE](https://vb-audio.com/Cable/), un driver
 gratuito da installare a parte. In Discord scegli `CABLE Output` come ingresso. L'installer non è
