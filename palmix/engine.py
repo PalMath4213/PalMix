@@ -3,7 +3,7 @@
     mic --> antirumore --> effetti --+
     app -----------------------------+--> limiter --> microfono virtuale
     suoni ---------------------------+
-      +--> monitor --> cuffie (se attivo)
+      +--> monitor --> cuffie (se attivo; anche la propria voce, se richiesto)
 """
 import io
 import re
@@ -58,7 +58,7 @@ class Engine:
             if self.running:
                 return
             self.error = ""
-            self.gains = {"mic": 0.0, "pc": 0.0, "sb": 0.0}
+            self.gains = {"mic": 0.0, "pc": 0.0, "sb": 0.0, "hear": 0.0}
             try:
                 self.rate = self.backend.open(self._render, self._lost)
                 self.fx = VoiceFX(self.rate)
@@ -212,6 +212,8 @@ class Engine:
         if self.denoiser:  # prima degli effetti: la rete riconosce solo voci normali
             mic = self.denoiser.process(mic, s["denoise"] and not self.denoise_error)
         mic = self.fx.process(mic, frozenset() if bypass else frozenset(s["effects"]), s["intensity"])
+        # anche a microfono muto: così si prova una voce senza farla sentire agli altri
+        own = mic * self._gain("hear", s["mic_vol"] if s["hear"] else 0.0, frames)
         mic = mic * self._gain("mic", 0.0 if s["mic_muted"] else s["mic_vol"], frames)
 
         pc = np.stack([pc_l, pc_r]) * self._gain(
@@ -228,7 +230,7 @@ class Engine:
         sb *= self._gain("sb", s["sb_vol"], frames)
 
         out = soft_limit(mic + pc + (0 if bypass else sb))
-        mon = soft_limit(sb) if s["monitor"] else np.zeros_like(sb)
+        mon = soft_limit((sb if s["monitor"] else np.zeros_like(sb)) + own)
         for name, x in (("mic", mic), ("pc", pc), ("sb", sb), ("out", out)):
             self._meter(name, x, frames)
         return out[0], out[1], mon[0], mon[1]

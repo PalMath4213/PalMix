@@ -16,10 +16,10 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 
 | Sistema | File | Come |
 |---|---|---|
-| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-1.7.0.flatpak` | `flatpak install --user PalMix-1.7.0.flatpak` |
-| Debian, Ubuntu, Mint | `palmix_1.7.0_amd64.deb` | `sudo apt install ./palmix_1.7.0_amd64.deb` |
-| Qualsiasi Linux con PipeWire | `PalMix-1.7.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
-| Windows 10/11 | `PalMix-1.7.0-setup.exe` | doppio clic |
+| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-1.8.0.flatpak` | `flatpak install --user PalMix-1.8.0.flatpak` |
+| Debian, Ubuntu, Mint | `palmix_1.8.0_amd64.deb` | `sudo apt install ./palmix_1.8.0_amd64.deb` |
+| Qualsiasi Linux con PipeWire | `PalMix-1.8.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Windows 10/11 | `PalMix-1.8.0-setup.exe` | doppio clic |
 
 Su Windows il microfono virtuale lo fornisce [VB-CABLE](https://vb-audio.com/Cable/), un driver
 gratuito da installare a parte. In Discord scegli `CABLE Output` come ingresso. L'installer non è
@@ -48,6 +48,10 @@ PalMix parla italiano e inglese: segue la lingua del sistema, oppure la scegli i
   microfono e aggiunge circa 35 ms di ritardo.
 - **Cambia voce**: una voce alla volta (donna, demone, alieno…), più gli effetti che vuoi, che si sommano.
   *Intensità* li regola tutti insieme.
+- **Senti la tua voce in cuffia**: ti ascolti come ti sentono gli altri. Se premi *Muta* ti senti solo tu,
+  comodo per provare le voci.
+- **Aggiornamenti**: PalMix li cerca su GitHub all'avvio e ogni sei ore. Premi *Aggiorna e riavvia*: scarica
+  meno di 1 MB, senza reinstallare. Se cambiano anche le librerie, ti manda al pacchetto completo.
 - **Myinstants**: tutti i suoni del sito. Cerchi o scorri, clicchi e il suono si scarica al momento,
   solo in memoria. Serve internet.
 - **Preferiti**: i suoni con la stella, uguali su PC e telefono. I tasti **1–9** suonano i primi nove.
@@ -89,6 +93,8 @@ I collegamenti fatti a mano si perdono quando il browser riapre il flusso audio.
     palmix/online.py            catalogo Myinstants
     palmix/server.py            API e impostazioni
     palmix/window*.py           finestra dell'app, in un processo separato
+    palmix/__init__.py          versione, scelta tra codice installato e aggiornamento
+    palmix/updates.py           aggiornatore
     palmix/i18n.py              traduzioni (quelle della pagina in static/i18n.js)
     palmix/paths.py             dove stanno suoni e impostazioni
     palmix/backend_linux.py     audio su PipeWire (con pipewire.py)

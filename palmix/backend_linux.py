@@ -38,7 +38,8 @@ class Backend:
     def __init__(self):
         self.client = None  # client JACK in uso
         self.parked = None  # lo stesso, a microfono spento
-        self.render = None
+        self.render = None  # finché manca, il callback dà silenzio
+        self.next_render = None
         self.owns_mic = False
         self.my_links: set[tuple[int, int]] = set()
         self.lock = threading.RLock()
@@ -65,7 +66,7 @@ class Backend:
         else:
             self.client = self._new_client(jack)
         self.on_lost = on_lost
-        self.render = render
+        self.next_render = render  # il client è già attivo, ma l'Engine non è ancora pronto: parte in run()
         return self.client.samplerate
 
     def _new_client(self, jack):
@@ -97,6 +98,7 @@ class Backend:
         return client
 
     def run(self, settings: dict):
+        self.render = self.next_render
         for _ in range(30):
             if self.sync(settings):
                 return
@@ -146,7 +148,7 @@ class Backend:
                 connect(g.stereo(node, True), (port["pc_L"], port["pc_R"]))
             mic_in = g.stereo(g.node(pw.MIC_NAME), False)
             connect((port["out_L"], port["out_R"]), mic_in)
-            if settings["monitor"]:
+            if settings["monitor"] or settings["hear"]:
                 connect((port["monitor_L"], port["monitor_R"]),
                         g.stereo(g.node(g.default_sink), False))
 

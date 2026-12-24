@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const SLIDERS = ["mic_vol", "pc_vol", "sb_vol", "intensity"];
 const TOGGLES = ["mic_muted", "pc_muted", "bypass"];
-const CHECKS = ["monitor", "denoise", "auto_on"];
+const CHECKS = ["monitor", "denoise", "hear", "auto_on"];
 const SEARCH = { favs: "Cerca nei preferiti", online: "Cerca in tutto Myinstants", local: "Cerca nei miei suoni" };
 const PALETTE = ["#ff6a5e", "#ffb53d", "#5fd38a", "#35c4d8", "#5b8cff", "#b07cff", "#ff74b8", "#b9d84a"];
 
@@ -94,9 +94,28 @@ function render(s) {
     b.classList.toggle("loading", s.loading.includes(b.dataset.name));
     b.style.setProperty("--p", p || 0);
   }
+  $("hear-hint").hidden = !c.hear;
+  $("hear-hint").textContent = s.on ? T("Usa le cuffie, con le casse fischia. Se premi Muta ti senti solo tu.") : T("Accendi il microfono per sentirti.");
+  renderUpdate(s.update);
   renderNow(s);
   showError();
 }
+
+function renderUpdate(u) {
+  if (!info?.local || !u.enabled) return;
+  $("update").hidden = !u.version;
+  $("update-text").textContent = u.error || (u.full
+    ? T("È uscito PalMix {version}. Questa volta serve il pacchetto completo.", u)
+    : T("È uscito PalMix {version}.", u));
+  $("update-news").href = u.url;
+  $("update-news").textContent = u.full ? T("Scarica") : T("Novità");
+  $("update-go").hidden = u.full;
+  $("update-go").disabled = u.busy || updating;
+  $("update-go").textContent = u.busy || updating ? T("Aggiorno…") : T("Aggiorna e riavvia");
+  $("version").textContent = "PalMix " + info.version + (u.version ? "" : u.error ? ". " + u.error : u.latest && asked ? ". " + T("È l'ultima versione.") : "");
+}
+let updating = false; // aggiornamento chiesto
+let asked = false; // l'esito della ricerca interessa solo a chi l'ha chiesta
 
 const titles = {}; // id -> titolo, per la barra dei suoni in corso
 let shownNow = "";
@@ -338,6 +357,18 @@ for (const id of ["mic", "app"]) $(id).onchange = e => { act("settings", { [id]:
 $("lang").onchange = async e => {
   try { await api("settings", { lang: e.target.value }); location.reload(); } catch (err) { fail(err); }
 };
+$("check-update").onclick = async () => {
+  asked = true;
+  $("check-update").disabled = true;
+  await act("update/check", {});
+  $("check-update").disabled = false;
+};
+$("update-go").onclick = async () => {
+  updating = true;
+  renderUpdate(state.update);
+  await act("update", {});
+  if (state.update.error || actionError) updating = false; // altrimenti PalMix si sta riavviando
+};
 $("stop").onclick = () => act("stop", {});
 $("power").onclick = async () => {
   $("power").disabled = true;
@@ -385,6 +416,7 @@ async function start(s) {
   info = await api("info");
   if (info.lang !== lang) setLanguage(info.lang);
   $("lang").value = s.settings.lang;
+  $("about").hidden = !info.local || !s.update.enabled;
   $("phone").hidden = $("folder").hidden = !info.local;
   if (info.setup) {
     $("setup-text").textContent = info.setup.text;

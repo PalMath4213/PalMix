@@ -204,7 +204,7 @@ class Backend:
             if not self.out:
                 return False
             self._sync_mic(settings["mic"])
-            self._sync_monitor(settings["monitor"])
+            self._sync_monitor(settings["monitor"] or settings["hear"])
             self._sync_apps(settings["app"])
             return True
 

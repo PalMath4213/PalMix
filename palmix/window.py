@@ -61,3 +61,7 @@ def close_window():
     _closing = True
     if _process and _process.poll() is None:
         _process.terminate()
+        try:
+            _process.wait(5)  # riavviando, la finestra nuova non deve trovare quella vecchia
+        except subprocess.TimeoutExpired:
+            _process.kill()

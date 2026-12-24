@@ -22,11 +22,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import online, window
+from . import __version__, online, updates, window
 from .effects import EFFECTS, VOICES
 from .i18n import language, set_language, t
 from .engine import Engine
-from .paths import CONFIG, SOUNDS, STATIC, WINDOWS
+from . import WINDOWS
+from .paths import CONFIG, SOUNDS, STATIC
 
 if WINDOWS:
     from .backend_windows import Backend
@@ -41,6 +42,7 @@ DEFAULTS = {
     "mic_vol": 1.0, "pc_vol": 0.5, "sb_vol": 0.7,
     "mic_muted": False, "pc_muted": False, "bypass": False, "monitor": False,
     "denoise": False,
+    "hear": False,  # la propria voce in cuffia
     "effects": [], "intensity": 0.5,
     "favorites": [],  # [{id, title, color}], sia locali sia Myinstants
     "auto_on": False,  # accende il microfono virtuale all'avvio
@@ -62,6 +64,7 @@ class Settings(BaseModel):
     bypass: bool | None = None
     monitor: bool | None = None
     denoise: bool | None = None
+    hear: bool | None = None
     effects: list[str] | None = None
     intensity: float | None = Field(None, ge=0, le=1)
     auto_on: bool | None = None
@@ -93,7 +96,7 @@ def load_settings() -> dict:
         s.update({k: v for k, v in json.loads(CONFIG.read_text("utf-8")).items() if k in DEFAULTS})
     except (OSError, ValueError):
         pass
-    s["bypass"] = s["mic_muted"] = False  # riaprendo l'app non ci si ritrova muti
+    s["bypass"] = s["mic_muted"] = s["hear"] = False  # riaprendo l'app non ci si ritrova muti né con l'eco
     s["token"] = s["token"] or secrets.token_urlsafe(9)
     return s
 
@@ -101,6 +104,8 @@ def load_settings() -> dict:
 settings = load_settings()
 set_language(settings["lang"])
 engine = Engine(SOUNDS, settings, Backend())
+updater = updates.Updater()
+restart = False  # dopo un aggiornamento: uscire e ripartire
 save_lock = threading.Lock()
 
 
@@ -180,7 +185,7 @@ async def lifespan(_app):
     done = threading.Event()
 
     def watch():
-        if settings["auto_on"]:
+        if os.environ.pop("PALMIX_ON", "") or settings["auto_on"]:
             try:
                 engine.start()
             except Exception as e:
@@ -189,6 +194,7 @@ async def lifespan(_app):
             try:
                 engine.sync()
                 lan.sync(main_port)
+                updater.tick()
             except Exception as e:
                 print("sync:", e, file=sys.stderr)
             if done.wait(1.0):
@@ -268,6 +274,7 @@ def state():
         "playing": engine.playing(),
         "loading": list(engine.loading),
         "xruns": engine.backend.xruns,
+        "update": updater.state,
         "error": engine.error or engine.denoise_error or engine.notice or getattr(engine.backend, "app_error", ""),
     }
 
@@ -275,7 +282,9 @@ def state():
 @app.get("/api/info")
 def info(request: Request):
     """Dati che cambiano di rado."""
-    return {"lang": language(), "voices": {k: t(v) for k, v in VOICES.items()},
+    if request.state.local:
+        updates.works()  # la finestra è arrivata fin qui
+    return {"version": __version__, "lang": language(), "voices": {k: t(v) for k, v in VOICES.items()},
             "effects": {k: t(v) for k, v in EFFECTS.items()}, "lists": {k: t(v[0]) for k, v in online.LISTS.items()},
             "setup": (s := engine.backend.setup()) and {**s, "text": t(s["text"])}, "local": request.state.local}
 
@@ -335,7 +344,7 @@ def change(patch: Settings):
     settings.update(new)
     set_language(settings["lang"])
     save_settings()
-    if new.keys() & {"mic", "app", "monitor", "denoise"}:
+    if new.keys() & {"mic", "app", "monitor", "denoise", "hear"}:
         engine.sync()
     return state()
 
@@ -345,6 +354,26 @@ def favorite(f: Favorite):
     others = [x for x in settings["favorites"] if x["id"] != f.id]
     settings["favorites"] = others + ([f.model_dump(exclude={"on"})] if f.on else [])
     save_settings()
+    return state()
+
+
+@app.post("/api/update/check")
+def update_check(request: Request):
+    only_local(request)
+    updater.check()
+    return state()
+
+
+@app.post("/api/update")
+def update(request: Request):
+    """Scarica la nuova versione e riavvia PalMix; se il microfono era acceso, si riaccende."""
+    global restart
+    only_local(request)
+    if updater.install():
+        restart = True
+        if engine.running:
+            os.environ["PALMIX_ON"] = "1"
+        main_server.should_exit = True
     return state()
 
 
@@ -425,6 +454,7 @@ def main():
     for port in [a.port] if a.port else range(8000, 8010):
         if already_running(port):
             print(t("PalMix è già aperto"))
+            updates.not_counted()
             window.open_window(f"http://localhost:{port}")
             return
         try:
@@ -462,6 +492,13 @@ def main():
     # Uscita diretta: il thread audio di PipeWire è ancora vivo e non deve trovare Python a metà chiusura.
     for stream in (sys.stdout, sys.stderr):
         stream.flush()
+    if restart:
+        os.environ.pop("PALMIX_ACTIVE", None)  # si sceglie di nuovo il codice, trovando l'aggiornamento
+        command = [sys.executable, "-s", "-m", "palmix", *sys.argv[1:]]
+        if WINDOWS:
+            subprocess.Popen(command)
+        else:
+            os.execv(command[0], command)  # stesso processo: dentro il flatpak è l'unico che conta
     os._exit(1 if failed else 0)
 
 

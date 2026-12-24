@@ -89,6 +89,8 @@
 
       <section class="panel" id="voice" aria-labelledby="h-voice">
         <h2 id="h-voice">Cambia voce</h2>
+        <label class="check hear"><input type="checkbox" id="hear">Senti la tua voce in cuffia</label>
+        <p id="hear-hint" class="hint" hidden></p>
         <div id="voices" class="effects" role="group" aria-labelledby="h-voice"></div>
         <h2 id="h-effects">Effetti <small>puoi sommarli</small></h2>
         <div id="effects" class="effects" role="group" aria-labelledby="h-effects"></div>
@@ -99,6 +101,7 @@
       </section>
       <label class="check start"><input type="checkbox" id="auto_on">Accendi il microfono all'avvio di PalMix</label>
       <label class="language start"><span>Lingua</span><select id="lang"><option value="">Come il sistema</option><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option></select></label>
+      <div id="about" class="about start" hidden><span id="version"></span><button id="check-update">Cerca aggiornamenti</button></div>
     </div>
     </aside>
 
@@ -106,6 +109,10 @@
     <div class="notices">
   <div id="setup" class="notice" hidden>
       <p id="setup-text"></p><a id="setup-link" target="_blank" rel="noopener">Scarica VB-CABLE</a>
+    </div>
+    <div id="update" class="notice new" hidden>
+      <p id="update-text"></p><a id="update-news" target="_blank" rel="noopener">Novità</a>
+      <button id="update-go">Aggiorna e riavvia</button>
     </div>
     <div id="error" class="notice bad" role="alert" hidden></div>
     </div>

@@ -12,6 +12,8 @@ the input in Discord, OBS or any game, and everyone hears the result.
 - **Noise removal**: fans, keyboard and hiss disappear, your voice stays. It runs entirely on your PC.
 - **Soundboard**: search all of Myinstants and play sounds instantly, or add your own MP3 and WAV files.
 - **Share one app**: let others hear a video or music while you talk.
+- **Hear yourself**: listen to your changed voice in your headphones, even while muted for everyone else.
+- **Built-in updates**: one click, less than 1 MB, no reinstalling.
 - **Phone remote**: scan a QR code and control everything from your phone.
 - **No account needed**, and no data collection. English and Italian.
 
@@ -27,14 +29,14 @@ Download the file for your system from the **Releases** page.
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-1.7.0.flatpak` | `flatpak install --user PalMix-1.7.0.flatpak` |
-| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_1.7.0_amd64.deb` | `sudo apt install ./palmix_1.7.0_amd64.deb` |
-| Any Linux with PipeWire | `PalMix-1.7.0-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
-| Windows 10/11 | `PalMix-1.7.0-setup.exe` | double-click |
+| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-1.8.0.flatpak` | `flatpak install --user PalMix-1.8.0.flatpak` |
+| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_1.8.0_amd64.deb` | `sudo apt install ./palmix_1.8.0_amd64.deb` |
+| Any Linux with PipeWire | `PalMix-1.8.0-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
+| Windows 10/11 | `PalMix-1.8.0-setup.exe` | double-click |
 
 **Linux** needs PipeWire (the default on current distributions) and WebKitGTK 6, which the Flatpak already includes.
 
-**Windows is experimental**: it has only been tested in a simulated environment, so feedback is welcome. The virtual
+**Windows is experimental**: it has had little testing on real PCs, so feedback is welcome. The virtual
 microphone comes from [VB-CABLE](https://vb-audio.com/Cable/), a free driver you install separately; in
 Discord choose `CABLE Output` as the input. The installer isn't signed, so SmartScreen may show a warning.
 
@@ -52,6 +54,8 @@ Good to know:
   instead, which only touches your voice and adds about 35 ms of delay.
 - Don't choose Discord as the shared app, or others will hear themselves.
 - When you close the window you can quit PalMix or keep it running in the background.
+- PalMix looks for new versions on GitHub when it starts and every six hours. Nothing is installed until you press
+  *Update and restart*.
 - PalMix follows your system language. You can change it at the bottom of the controls.
 
 ## Phone remote
@@ -73,6 +77,9 @@ To build the packages you need podman, flatpak and the GNOME 51 runtime:
 
     bash packaging/build.sh                 # all of them
     bash packaging/build.sh zip deb         # only some
+
+Every release must include `PalMix-X.Y.Z-update-rN.zip` (the `update` target): it's what the built-in updater
+downloads. The version and `N` are set in `palmix/__init__.py`.
 
 The backend is Python (FastAPI, pedalboard), the interface is plain HTML and JavaScript. Code comments are in
 Italian. Translations live in `palmix/i18n.py` and `static/i18n.js`.

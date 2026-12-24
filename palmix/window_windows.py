@@ -6,7 +6,8 @@ import sys
 import threading
 import urllib.request
 
-from .paths import CONFIG, ROOT
+from . import BASE
+from .paths import CONFIG
 
 TITLE = "PalMix"
 URL, _, KEY = sys.argv[1].partition("/?k=")  # senza chiave: porta solo in primo piano la finestra già aperta
@@ -43,7 +44,7 @@ def confirm_close():
 
 def set_icon():
     """Senza, la finestra avrebbe l'icona di Python."""
-    icon = user32.LoadImageW(None, str(ROOT.parent / "palmix.ico"), 1, 0, 0, 0x50)
+    icon = user32.LoadImageW(None, str(BASE.parent / "palmix.ico"), 1, 0, 0, 0x50)
     if icon:
         for size in (0, 1):
             user32.SendMessageW(ctypes.c_void_p(user32.FindWindowW(None, TITLE)), 0x80, size, ctypes.c_void_p(icon))

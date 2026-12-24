@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Crea i pacchetti in packaging/dist.
 #   ./packaging/build.sh                 tutti
-#   ./packaging/build.sh zip deb         solo alcuni (zip deb flatpak exe)
+#   ./packaging/build.sh zip deb         solo alcuni (zip deb flatpak exe update)
 #   ./packaging/build.sh prova           cartella da provare senza installare
 # Servono: python3, curl, podman, flatpak con org.gnome.Platform 51.
 set -euo pipefail
-VERSION=1.7.0
 ID=org.palmix.PalMix
 RUNTIME=51
 PY=3.13
@@ -15,12 +14,15 @@ WIN_SHA=8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932
 
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 root="$(dirname "$here")"
+VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$root/palmix/__init__.py")"
+UPDATE_RUNTIME="$(sed -n 's/^RUNTIME = \([0-9]*\)$/\1/p' "$root/palmix/__init__.py")"
+[ -n "$VERSION" ] && [ -n "$UPDATE_RUNTIME" ]
 dist="$here/dist"
 cache="${PALMIX_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/palmix-build}"
 work="$(mktemp -d)"
 trap 'rm -rf -- "${work:?}"' EXIT
 mkdir -p "$dist" "$cache"
-[ $# -gt 0 ] || set -- zip deb flatpak exe
+[ $# -gt 0 ] || set -- zip deb flatpak exe update
 image="${PALMIX_IMAGE:-}"
 
 fetch() {  # url sha file
@@ -70,7 +72,7 @@ P
   app_files "$work/linux/app" libdeep_filter.so linux
   echo "../../../../app" > "$py/lib/python$PY/site-packages/palmix-app.pth"
   "$py/bin/python3" -m compileall -q --invalidation-mode unchecked-hash "$py/lib" "$work/linux/app" >/dev/null || true
-  "$py/bin/python3" -s -c 'import palmix.engine, uvicorn, fastapi, segno'
+  PALMIX_ACTIVE= "$py/bin/python3" -s -c 'import palmix.engine, uvicorn, fastapi, segno'
 }
 
 make_zip() {
@@ -149,6 +151,17 @@ make_flatpak() {
   flatpak build-export "$work/repo" "$d" stable >/dev/null
   flatpak build-bundle "$work/repo" "$dist/PalMix-$VERSION.flatpak" $ID stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+make_update() {  # solo il codice: lo scarica l'aggiornatore integrato
+  python3 - "$root" "$dist/PalMix-$VERSION-update-r$UPDATE_RUNTIME.zip" <<'P'
+import sys, zipfile
+from pathlib import Path
+root = Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for f in [*sorted(root.glob("palmix/*.py")), *sorted(root.glob("static/*")), root / "LICENSE"]:
+        z.write(f, f.relative_to(root).as_posix())
+P
 }
 
 make_exe() {

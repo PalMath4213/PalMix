@@ -41,6 +41,16 @@ const EN = {
   "Attiva l'accesso per vedere il codice da inquadrare. Usalo solo su reti di cui ti fidi.":
     "Turn on access to see the code to scan. Use it only on networks you trust.",
   "Non collegato": "Not connected",
+  "Senti la tua voce in cuffia": "Hear your voice in your headphones",
+  "Usa le cuffie, con le casse fischia. Se premi Muta ti senti solo tu.":
+    "Use headphones: speakers cause feedback. Press Mute and only you hear it.",
+  "Accendi il microfono per sentirti.": "Turn on the mic to hear yourself.",
+  "Cerca aggiornamenti": "Check for updates", "Novità": "What's new", "Scarica": "Download",
+  "Aggiorna e riavvia": "Update and restart", "Aggiorno…": "Updating…",
+  "È uscito PalMix {version}.": "PalMix {version} is out.",
+  "È uscito PalMix {version}. Questa volta serve il pacchetto completo.":
+    "PalMix {version} is out. This time you need the full package.",
+  "È l'ultima versione.": "It's the latest version.",
 };
 
 // L'ultima lingua usata evita di mostrare per un attimo quella sbagliata; poi decide PalMix.

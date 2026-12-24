@@ -79,8 +79,13 @@ output { color: var(--dim); font-variant-numeric: tabular-nums; }
 .language { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; border: 0; padding-top: 0; }
 .language select { width: auto; }
 
+.about { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; padding-top: 0; }
+.about button { font-size: 14px; flex: none; }
+
 /* effetti */
 #voice { gap: 11px; }
+.hear, .hint { color: var(--dim); font-size: 14px; }
+.hint { margin-top: -6px; }
 .effects { display: flex; flex-wrap: wrap; gap: 7px; }
 .effects button { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 9px; min-height: 36px; font-size: 14px; border-radius: 99px; }
 #voice h2 small { margin-left: 6px; font-size: 13px; font-weight: 400; color: var(--dim); }
@@ -132,6 +137,10 @@ output { color: var(--dim); font-variant-numeric: tabular-nums; }
 .more { display: block; margin: 24px auto 0; }
 
 .notice { margin-bottom: 16px; padding: 13px 16px; border-radius: 14px; background: #3a2f14; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; overflow-wrap: anywhere; }
+.notice.new { background: #17352a; }
+.notice.new p { flex: 1; min-width: 160px; }
+.notice.new a { color: var(--ok); }
+.notice.new button { background: var(--ok); color: var(--ink); font-weight: 600; }
 .notice.bad { background: #4a1d1b; }
 .notice a { color: var(--warn); font-weight: 600; }
 .notices { padding: 18px 28px 0; }

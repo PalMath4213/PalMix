@@ -51,6 +51,10 @@ EN = {
     "Il PC non è collegato a una rete": "This PC is not connected to a network",
     "Accesso dal telefono non disponibile: {e}": "Phone access not available: {e}",
     "Microfono virtuale: {e}": "Virtual microphone: {e}",
+    "Non riesco a cercare aggiornamenti: controlla internet e riprova.":
+        "Can't check for updates: check your internet connection and try again.",
+    "Aggiornamento non riuscito: {e}": "Update failed: {e}",
+    "il file scaricato è rovinato": "the downloaded file is damaged",
     "Origine non ammessa": "Origin not allowed",
     "Inquadra il codice QR mostrato da PalMix sul PC": "Scan the QR code shown by PalMix on your PC",
     "PalMix si usa dalla sua finestra, non dal browser.": "Use PalMix from its own window, not from the browser.",
