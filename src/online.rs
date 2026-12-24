@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use ureq::ResponseExt;
 
 const HOST: &str = "www.myinstants.com";
-const MAX_BYTES: u64 = 10_000_000;
+pub const MAX_BYTES: u64 = 10_000_000;
 const PAGE_TTL: Duration = Duration::from_secs(600); // tornando su un elenco non si ricontatta il sito
 
 pub const LISTS: [(&str, &str, &str); 17] = [
@@ -59,13 +59,13 @@ pub fn agent() -> &'static ureq::Agent {
 }
 
 /// Contenuto e codice di risposta.
-fn get(path: &str) -> Result<(u16, Vec<u8>), String> {
+fn get(path: &str, limit: u64) -> Result<(u16, Vec<u8>), String> {
     let unreachable = |_| t("Myinstants non è raggiungibile");
     let mut r = agent().get(format!("https://{HOST}{path}")).call().map_err(unreachable)?;
     if r.get_uri().host() != Some(HOST) {
         return Err(t("Myinstants rimanda a un altro sito"));
     }
-    let data = r.body_mut().with_config().limit(MAX_BYTES).read_to_vec().map_err(|e| match e {
+    let data = r.body_mut().with_config().limit(limit).read_to_vec().map_err(|e| match e {
         ureq::Error::BodyExceedsLimit(_) => t("File troppo grande"),
         e => unreachable(e),
     })?;
@@ -143,7 +143,7 @@ pub fn page(query: &str, which: &str, number: u32) -> Result<Vec<Item>, String> 
             return Ok(items.clone());
         }
     }
-    let items = match get(&path)? {
+    let items = match get(&path, MAX_BYTES)? {
         (200, data) => parse(&String::from_utf8_lossy(&data)),
         (404, _) => vec![], // nessun risultato, o pagine finite
         (code, _) => return Err(tf("Myinstants ha risposto con errore {code}", &[("code", &code)])),
@@ -157,8 +157,8 @@ pub fn page(query: &str, which: &str, number: u32) -> Result<Vec<Item>, String> 
     Ok(items)
 }
 
-pub fn download(name: &str) -> Result<Vec<u8>, String> {
-    match get(&encode(name, "/%"))? {
+pub fn download(name: &str, limit: u64) -> Result<Vec<u8>, String> {
+    match get(&encode(name, "/%"), limit)? {
         (200, data) => Ok(data),
         (code, _) => Err(tf("Suono non disponibile (errore {code})", &[("code", &code)])),
     }

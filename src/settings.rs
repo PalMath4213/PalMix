@@ -48,6 +48,17 @@ impl Default for Settings {
     }
 }
 
+/// Colori proposti: nome e valore. Il primo è quello di base.
+pub const THEMES: [(&str, &str); 8] = [
+    ("Grigio", ""), ("Blu", "#0346ff"), ("Turchese", "#00a7c4"), ("Verde", "#0c9d4b"),
+    ("Arancione", "#e8710a"), ("Rosso", "#e0263c"), ("Rosa", "#f2389b"), ("Viola", "#8a3ffc"),
+];
+
+/// "#rrggbb", oppure vuoto.
+pub fn is_color(c: &str) -> bool {
+    c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 pub fn random_key(bytes: usize) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut raw = vec![0u8; bytes];
@@ -161,6 +172,7 @@ mod tests {
     fn patches_are_checked() {
         let mut s = Settings::default();
         assert!(s.patch(json!({"mic_vol": 1.5, "effects": ["woman", "echo"]})).is_ok());
+        assert!(THEMES.iter().all(|(_, c)| is_color(c)) && !is_color("blu") && !is_color("#12345g"));
         for bad in [json!({"mic_vol": 3}), json!({"token": "x"}), json!({"effects": ["woman", "man"]}), json!({"effects": ["x"]}),
                     json!({"lang": "fr"}), json!({"boh": 1}), json!([1]), json!({"mic_vol": "a"})] {
             assert!(s.patch(bad).is_err());

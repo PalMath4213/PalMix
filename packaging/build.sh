@@ -58,7 +58,7 @@ make_zip() {
   local d="$work/zip/PalMix-$VERSION"
   mkdir -p "$d"
   cp -r "$work/linux/." "$d/"
-  cp "$here"/linux/{install.sh,README.txt,org.palmix.PalMix.desktop} "$d/"
+  cp "$here"/linux/{install.sh,README.txt,$ID.desktop} "$d/"
   cp "$here/icon.png" "$d/palmix.png"
   chmod +x "$d/install.sh"
   (cd "$work/zip" && python3 - "$dist/PalMix-$VERSION-linux-x86_64.zip" <<'P'
@@ -88,7 +88,7 @@ make_deb() {
   local d="$work/deb"
   mkdir -p "$d"/{DEBIAN,opt/palmix,usr/bin,usr/share/applications,usr/share/icons/hicolor/256x256/apps,usr/share/doc/palmix}
   cp -r "$work/linux/." "$d/opt/palmix/"
-  cp "$here/linux/org.palmix.PalMix.desktop" "$d/usr/share/applications/"
+  cp "$here/linux/$ID.desktop" "$d/usr/share/applications/"
   cp "$here/icon.png" "$d/usr/share/icons/hicolor/256x256/apps/$ID.png"
   cp "$root/README.md" "$d/usr/share/doc/palmix/"
   cat > "$d/DEBIAN/control" <<C
@@ -120,7 +120,7 @@ make_flatpak() {
   mkdir -p "$d"/files/{bin,palmix,share/applications,share/icons/hicolor/256x256/apps}
   cp -r "$work/linux/." "$d/files/palmix/"
   ln -s ../palmix/palmix "$d/files/bin/palmix"
-  cp "$here/linux/$ID.desktop" "$d/files/share/applications/$ID.desktop"
+  cp "$here/linux/$ID.desktop" "$d/files/share/applications/"
   cp "$here/icon.png" "$d/files/share/icons/hicolor/256x256/apps/$ID.png"
   flatpak build-finish "$d" --command=palmix --share=network --share=ipc --socket=wayland --socket=fallback-x11 \
     --socket=pulseaudio --filesystem=xdg-run/pipewire-0

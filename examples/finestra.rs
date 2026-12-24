@@ -81,16 +81,17 @@ fn next(ui: Rc<ui::Ui>, core: std::sync::Arc<Core>, mut steps: std::vec::IntoIte
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let port = args.next().unwrap().parse().unwrap();
+    let port = args.next().unwrap();
+    let port = port.parse().unwrap();
+    let steps: Vec<String> = args.collect();
     let Ok(Some((port, listener))) = server::claim(Some(port)) else { return println!("già aperto") };
     let core = Core::new(port, false);
     server::answer_local(listener, ui::show);
     let watcher = core.clone();
     std::thread::spawn(move || watcher.watch());
     let ui = ui::open(&core).unwrap();
-    let steps: Vec<String> = args.collect();
-    let (ui2, core2) = (ui.clone(), core.clone());
-    slint::Timer::single_shot(Duration::from_millis(300), move || next(ui2, core2, steps.into_iter()));
+    let core2 = core.clone();
+    slint::Timer::single_shot(Duration::from_millis(300), move || next(ui, core2, steps.into_iter()));
     slint::run_event_loop_until_quit().unwrap();
     core.close();
     std::process::exit(0);

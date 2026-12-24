@@ -1,9 +1,11 @@
 //! Il cuore dell'app: la finestra e il telefono passano entrambi da qui.
 use crate::engine::{Engine, CHANNELS};
+use crate::look::{Look, Stamp};
 use crate::i18n::{language, set_language, t, tf};
 use crate::server::Lan;
-use crate::settings::{Favorite, Settings};
+use crate::settings::{is_color, Favorite, Settings, THEMES};
 use crate::updates::{self, Updater};
+use crate::waves::Waves;
 use crate::{effects, online, paths};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -13,8 +15,10 @@ use std::time::Duration;
 pub struct Core {
     pub settings: Mutex<Settings>,
     pub engine: Arc<Engine>,
+    pub waves: Arc<Waves>,
     pub updater: Updater,
     pub lan: Lan,
+    look: Mutex<(Look, Stamp)>,
     pub closing: AtomicBool,
     pub changes: AtomicU32, // cresce a ogni modifica delle impostazioni: la finestra ridisegna solo allora
 }
@@ -31,8 +35,8 @@ impl Core {
         let engine = Engine::new(paths::sounds());
         engine.scan_sounds();
         Arc::new(Core {
-            settings: Mutex::new(settings), engine, updater: Updater::default(), lan: Lan::new(port),
-            closing: AtomicBool::new(false), changes: AtomicU32::new(1),
+            settings: Mutex::new(settings), waves: Waves::new(engine.clone()), engine, updater: Updater::default(), lan: Lan::new(port),
+            look: Mutex::new((Look::load(), Look::stamp())), closing: AtomicBool::new(false), changes: AtomicU32::new(1),
         })
     }
 
@@ -45,6 +49,7 @@ impl Core {
         }
         while !self.closing.load(Relaxed) {
             self.engine.tick(&self.get(), false);
+            self.refresh_look();
             self.lan.sync(self);
             if self.updater.due() {
                 let core = self.clone();
@@ -78,8 +83,35 @@ impl Core {
         Ok(())
     }
 
+    pub fn look(&self) -> Look {
+        self.look.lock().unwrap().0.clone()
+    }
+
+    /// Rilegge il tema se PalMix Temi l'ha cambiato.
+    pub fn refresh_look(&self) {
+        let mut l = self.look.lock().unwrap();
+        let stamp = Look::stamp();
+        if l.1 != stamp {
+            *l = (Look::load(), stamp);
+            self.changes.fetch_add(1, Relaxed);
+        }
+    }
+
+    pub fn set_color(&self, color: &str) -> Reply {
+        if !is_color(color) {
+            return Err(t("Richiesta non valida"));
+        }
+        self.refresh_look();
+        let mut l = self.look.lock().unwrap();
+        l.0.color = color.into();
+        l.0.save();
+        l.1 = Look::stamp();
+        self.changes.fetch_add(1, Relaxed);
+        Ok(())
+    }
+
     pub fn favorite(&self, f: Favorite, on: bool) -> Reply {
-        let color = f.color.is_empty() || (f.color.len() == 7 && f.color.starts_with('#') && f.color[1..].bytes().all(|b| b.is_ascii_hexdigit()));
+        let color = is_color(&f.color);
         if f.id.is_empty() || f.id.len() > 500 || f.title.chars().count() > 300 || !color {
             return Err(t("Richiesta non valida"));
         }
@@ -123,7 +155,7 @@ impl Core {
         let (playing, loading) = self.engine.playing();
         let levels: Map<_, _> = CHANNELS.iter().zip(self.engine.shared.levels()).map(|(k, v)| (k.to_string(), json!(v))).collect();
         json!({
-            "app": "palmix", "on": self.engine.running(), "mic_name": self.mic_name(), "settings": settings, "levels": levels,
+            "app": "palmix", "on": self.engine.running(), "mic_name": self.mic_name(), "settings": settings, "theme": self.look(), "levels": levels,
             "playing": playing.into_iter().map(|(k, v)| (k, json!(v))).collect::<Map<_, _>>(), "loading": loading,
             "xruns": self.engine.xruns.load(Relaxed), "update": *self.updater.state.lock().unwrap(), "error": self.engine.error(),
         })
@@ -135,7 +167,7 @@ impl Core {
         let lists: Vec<_> = online::LISTS.iter().map(|(k, v, _)| (*k, *v)).collect();
         json!({
             "version": updates::version(), "lang": language(), "voices": names(&effects::VOICES), "effects": names(&effects::EFFECTS),
-            "lists": names(&lists), "setup": null, "local": false,
+            "lists": names(&lists), "themes": THEMES.map(|(name, color)| json!([t(name), color])), "setup": null, "local": false,
         })
     }
 

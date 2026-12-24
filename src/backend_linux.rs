@@ -141,6 +141,27 @@ struct Graph {
     default_source: String,
 }
 
+/// Svuota i blocchi "params", che non servono: un pw-dump più vecchio del sistema (quello del
+/// flatpak) ci scrive voci senza nome quando non le conosce, e il testo non è più JSON valido.
+fn without_params(dump: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(dump.len() / 2);
+    let mut inside = None;
+    for line in dump.split_inclusive(|b| *b == b'\n') {
+        let indent = line.iter().take_while(|b| **b == b' ').count();
+        let text = line[indent..].trim_ascii_end();
+        if inside == Some(indent) && text.starts_with(b"}") {
+            inside = None;
+        }
+        if inside.is_none() {
+            out.extend_from_slice(line);
+            if text == b"\"params\": {" {
+                inside = Some(indent);
+            }
+        }
+    }
+    out
+}
+
 impl Graph {
     fn read() -> Result<Self, String> {
         let dump = run("pw-dump", &[])?;
@@ -148,7 +169,7 @@ impl Graph {
     }
 
     fn parse(dump: &[u8], own_mic: &str) -> Result<Self, String> {
-        let objects: Vec<Object> = serde_json::from_slice(dump).map_err(|e| format!("pw-dump: {e}"))?;
+        let objects: Vec<Object> = serde_json::from_slice(&without_params(dump)).map_err(|e| format!("pw-dump: {e}"))?;
         let mut g = Graph::default();
         for o in objects {
             let mut info = o.info;
@@ -532,6 +553,38 @@ impl Drop for Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unnamed_params_are_skipped() {
+        let dump = br#"[
+  {
+    "id": 7,
+    "type": "PipeWire:Interface:Node",
+    "info": {
+      "params": {
+        "Tag": [
+          {
+            "direction": "Input"
+          }
+        ],
+        [ ],
+        [
+          {
+            "id-00000030": null
+          }
+        ]
+      },
+      "props": {
+        "node.name": "video"
+      }
+    }
+  }
+]
+"#;
+        assert!(serde_json::from_slice::<serde_json::Value>(dump).is_err());
+        let g = Graph::parse(dump, "PalMixMic").unwrap();
+        assert_eq!((g.nodes[0].id, g.nodes[0].name.as_str()), (7, "video"));
+    }
 
     #[test]
     fn graph() {

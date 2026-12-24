@@ -342,9 +342,13 @@ impl Engine {
         online::is_online(name) || self.files.lock().unwrap().contains_key(name)
     }
 
+    pub fn sound_path(&self, name: &str) -> Option<PathBuf> {
+        if online::is_online(name) { None } else { self.files.lock().unwrap().get(name).cloned() }
+    }
+
     /// Suono decodificato. In memoria restano solo gli ultimi usati.
     fn load(&self, name: &str, rate: u32) -> Result<Arc<Vec<[i16; 2]>>, String> {
-        let path = if online::is_online(name) { None } else { self.files.lock().unwrap().get(name).cloned() };
+        let path = self.sound_path(name);
         let changed = path.as_ref().and_then(|p| p.metadata().ok()).and_then(|m| m.modified().ok());
         let key = CacheKey(name.into(), changed, rate);
         {
@@ -359,7 +363,7 @@ impl Engine {
         let cannot = |e: &str| tf("Non riesco a leggere {name}: {e}", &[("name", &name.rsplit('/').next().unwrap_or(name)), ("e", &e)]);
         let bytes = match path {
             Some(p) => std::fs::read(p).map_err(|e| cannot(&e.to_string()))?,
-            None => online::download(name)?,
+            None => online::download(name, online::MAX_BYTES)?,
         };
         let data = Arc::new(decode(bytes, extension(name).unwrap_or("mp3"), rate).map_err(|e| match e {
             DecodeError::TooLong => cannot(&t("suono più lungo di 10 minuti")),

@@ -39,11 +39,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    #[cfg(windows)]
-    unsafe {
-        // l'installer guarda se esiste per sapere se PalMix è aperto; Windows lo toglie alla chiusura
-        let _ = windows::Win32::System::Threading::CreateMutexW(None, false, &windows::core::HSTRING::from(paths::name() + "Open"));
-    }
+    mark_open();
     let core = Core::new(port, lan);
     server::answer_local(listener, ui::show);
     let _ = ctrlc::set_handler(ui::quit); // Ctrl+C e SIGTERM: si esce sempre togliendo il microfono
@@ -72,4 +68,12 @@ fn main() {
         }
     }
     std::process::exit(0); // senza aspettare richieste ancora in corso
+}
+
+/// L'installer di Windows guarda se esiste per sapere se PalMix è aperto; sparisce alla chiusura.
+fn mark_open() {
+    #[cfg(windows)]
+    unsafe {
+        let _ = windows::Win32::System::Threading::CreateMutexW(None, false, &windows::core::HSTRING::from(paths::name() + "Open"));
+    }
 }

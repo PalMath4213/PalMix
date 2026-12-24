@@ -50,6 +50,14 @@ pub fn updates() -> PathBuf {
     }
 }
 
+/// Forme d'onda già calcolate.
+pub fn waves() -> PathBuf {
+    match var("PALMIX_CONFIG") {
+        Some(c) => c.parent().unwrap_or(&c).join("waves.txt"),
+        None => data().join("waves.txt"),
+    }
+}
+
 /// Nome dell'app: la copia di prova ne usa un altro.
 pub fn name() -> String {
     std::env::var("PALMIX_NAME").unwrap_or_else(|_| "PalMix".into())

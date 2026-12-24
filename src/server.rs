@@ -3,6 +3,7 @@ use crate::core::Core;
 use crate::i18n::{language, t, tf};
 use crate::online;
 use crate::settings::Favorite;
+use crate::waves;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
@@ -251,6 +252,11 @@ fn answer(core: &Arc<Core>, r: &mut Request) -> Answer {
             "state" => text(200, core.state()),
             "info" => text(200, core.info()),
             "sounds" => text(200, json!(core.engine.scan_sounds())),
+            // forma d'onda e volume (0 = non disponibile): può servire scaricare il suono
+            "wave" => {
+                let wave = Some(query("name")).filter(|n| core.engine.knows(n)).and_then(|n| core.waves.obtain(&n));
+                text(200, json!({"loud": wave.as_ref().map_or(0, waves::loudness), "bars": wave.map(|w| w.to_vec()).unwrap_or_default()}))
+            }
             "devices" => text(200, core.engine.backend.lock().unwrap().devices().json()),
             "online" => {
                 let which = Some(query("which")).filter(|w| !w.is_empty()).unwrap_or("it".into());
@@ -273,6 +279,7 @@ fn answer(core: &Arc<Core>, r: &mut Request) -> Answer {
     let (name, on) = (body["name"].as_str(), body["on"].as_bool());
     let (code, result) = match (path, name, on) {
         ("settings", ..) => (422, core.change(body)),
+        ("theme", ..) => (422, core.set_color(body["color"].as_str().unwrap_or("?"))),
         ("power", _, Some(on)) => (500, core.power(on)),
         ("play", Some(name), _) => (409, core.play(name)),
         ("stop", name, _) => (422, { core.engine.stop_sounds(name); Ok(()) }),

@@ -36,3 +36,11 @@ pub fn t(text: &str) -> String {
 pub fn tf(text: &str, values: &[(&str, &dyn std::fmt::Display)]) -> String {
     values.iter().fold(t(text), |s, (k, v)| s.replace(&format!("{{{k}}}"), &v.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn sorted() {
+        assert!(super::EN.windows(2).all(|w| w[0].0.as_bytes() < w[1].0.as_bytes()));
+    }
+}

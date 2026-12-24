@@ -67,6 +67,34 @@ fn to_i16(v: f32) -> i16 {
 }
 
 pub fn decode(data: Vec<u8>, extension: &str, rate: u32) -> Result<Vec<[i16; 2]>, DecodeError> {
+    let (mut out, mut resampler) = (Vec::new(), None::<(u32, Resampler)>);
+    let complete = stream(data, extension, |from, frames| {
+        if from == rate {
+            out.extend(frames.iter().map(|f| f.map(to_i16)));
+        } else {
+            if resampler.as_ref().is_none_or(|(r, _)| *r != from) {
+                resampler = Some((from, Resampler::new(from, rate)));
+            }
+            resampler.as_mut().unwrap().1.push(frames, &mut out);
+        }
+        out.len() <= MAX_SECONDS * rate as usize
+    })?;
+    if !complete {
+        return Err(DecodeError::TooLong);
+    }
+    if let Some((_, r)) = &mut resampler {
+        r.push(&[[0.0; 2]; TAPS / 2], &mut out);
+    }
+    if out.is_empty() {
+        return Err(DecodeError::Unreadable("empty".into()));
+    }
+    out.shrink_to_fit();
+    Ok(out)
+}
+
+/// Legge un pezzo alla volta, alla frequenza del file, finché `sink` risponde vero.
+/// Ritorna falso se è stato `sink` a fermarsi.
+pub fn stream(data: Vec<u8>, extension: &str, mut sink: impl FnMut(u32, &[[f32; 2]]) -> bool) -> Result<bool, DecodeError> {
     let bad = |e: &dyn std::fmt::Display| DecodeError::Unreadable(e.to_string());
     let source = MediaSourceStream::new(Box::new(std::io::Cursor::new(data)), Default::default());
     let mut hint = Hint::new();
@@ -81,13 +109,13 @@ pub fn decode(data: Vec<u8>, extension: &str, rate: u32) -> Result<Vec<[i16; 2]>
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|e| bad(&e))?;
 
-    let (mut out, mut resampler) = (Vec::new(), None::<(u32, Resampler)>);
+    let mut started = false;
     let (mut samples, mut frames) = (Vec::<f32>::new(), Vec::<[f32; 2]>::new());
     loop {
         let packet = match format.next_packet() {
             Ok(Some(p)) => p,
             Ok(None) => break,
-            Err(e) if out.is_empty() => return Err(bad(&e)),
+            Err(e) if !started => return Err(bad(&e)),
             Err(_) => break, // file tagliato: si tiene quello che c'è
         };
         if packet.track_id != id {
@@ -105,24 +133,10 @@ pub fn decode(data: Vec<u8>, extension: &str, rate: u32) -> Result<Vec<[i16; 2]>
         audio.copy_to_vec_interleaved(&mut samples);
         frames.clear();
         frames.extend(samples.chunks_exact(channels).map(|f| [f[0], f[channels.min(2) - 1]]));
-        if from == rate {
-            out.extend(frames.iter().map(|f| f.map(to_i16)));
-        } else {
-            if resampler.as_ref().is_none_or(|(r, _)| *r != from) {
-                resampler = Some((from, Resampler::new(from, rate)));
-            }
-            resampler.as_mut().unwrap().1.push(&frames, &mut out);
-        }
-        if out.len() > MAX_SECONDS * rate as usize {
-            return Err(DecodeError::TooLong);
+        started = true;
+        if !sink(from, &frames) {
+            return Ok(false);
         }
     }
-    if let Some((_, r)) = &mut resampler {
-        r.push(&[[0.0; 2]; TAPS / 2], &mut out);
-    }
-    if out.is_empty() {
-        return Err(bad(&"empty"));
-    }
-    out.shrink_to_fit();
-    Ok(out)
+    Ok(true)
 }

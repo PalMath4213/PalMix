@@ -8,7 +8,7 @@ const EN = {
   "Quello che sentono gli altri": "What others hear", "Solo la mia voce": "Only my voice",
   "Cambia voce": "Voice changer", "Effetti": "Effects", "puoi sommarli": "mix as many as you like", "Intensità": "Intensity",
   "Accendi il microfono all'avvio di PalMix": "Turn on the microphone when PalMix starts",
-  "Lingua": "Language", "Come il sistema": "Same as system",
+  "Lingua": "Language", "Colore": "Color", "Come il sistema": "Same as system",
   "Scarica VB-CABLE": "Download VB-CABLE", "Cerca un suono": "Search for a sound",
   "Preferiti": "Favorites", "I miei suoni": "My sounds", "Elenchi di Myinstants": "Myinstants lists",
   "Aggiungi file": "Add files", "Apri cartella": "Open folder", "Aggiorna": "Refresh",

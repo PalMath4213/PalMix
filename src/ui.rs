@@ -6,13 +6,15 @@
 use crate::backend::Devices;
 use crate::core::Core;
 use crate::i18n::{t, tf};
-use crate::settings::{Favorite, Settings};
+use crate::look::Look;
+use crate::settings::{Favorite, Settings, THEMES};
+use crate::waves::{self, Wave};
 use crate::{effects, online, paths, updates};
 use serde_json::{json, Map, Value};
 use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedPixelBuffer, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -22,7 +24,8 @@ use std::time::{Duration, Instant};
 
 slint::include_modules!();
 
-const TILE: f32 = 118.0;
+const TILES: [f32; 3] = [136.0, 134.0, 56.0]; // altezza dei riquadri: pulsanti, colorati, elenco
+const WAVE: f32 = 26.0; // altezza della forma d'onda, come in widgets.slint
 const GAP: f32 = 10.0;
 const EDGE: f32 = 4.0; // spazio perché il riquadro cresca sotto il puntatore
 const FAVORITES: i32 = 0;
@@ -83,6 +86,11 @@ struct Data {
     asked: bool,
     updating: bool,
     list: usize,
+    look: Look,
+    waves: u32, // forme d'onda già mostrate
+    wanted: Vec<String>,
+    images: HashMap<String, (slint::Image, i32)>,
+    image_size: (u32, u32),
 }
 
 pub struct Ui {
@@ -121,6 +129,7 @@ pub fn open(core: &Arc<Core>) -> Result<Rc<Ui>, slint::PlatformError> {
     ui.connect();
     ui.translate();
     ui.window.show()?;
+    ui.window.invoke_focus_board(); // i tasti 1–9, / ed Esc funzionano da subito
     ui.choose(ONLINE);
     ui.load_local();
     let timer = Box::leak(Box::new(slint::Timer::default()));
@@ -140,6 +149,25 @@ pub fn open(core: &Arc<Core>) -> Result<Rc<Ui>, slint::PlatformError> {
 
 fn strings(list: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from_iter(list.into_iter().map(SharedString::from)))
+}
+
+/// Colori proposti, con un grigio visibile per quello di base.
+fn theme_colors() -> ModelRc<Color> {
+    ModelRc::new(VecModel::from_iter(THEMES.iter().map(|(_, c)| hex(c).unwrap_or(Color::from_rgb_u8(0x74, 0x78, 0x82)))))
+}
+
+fn paint(theme: &Theme, look: &Look) {
+    theme.set_accent(hex(&look.color).unwrap_or_default());
+    theme.set_strength(look.strength);
+    theme.set_black(look.black);
+    theme.set_corners(look.corners as i32);
+    theme.set_tiles(look.tiles as i32);
+}
+
+fn bring_forward(window: &slint::Window) {
+    let _ = window.show();
+    window.set_minimized(false);
+    window.with_winit_window(|w: &winit::window::Window| w.focus_window());
 }
 
 fn position(ids: &[String], id: &str) -> usize {
@@ -162,6 +190,10 @@ fn plain(text: &str) -> String {
 
 fn percent(level: f32) -> f32 {
     (1.0 + 20.0 * level.max(1e-4).log10() / 54.0).clamp(0.0, 1.0)
+}
+
+fn hex(color: &str) -> Option<Color> {
+    u32::from_str_radix(color.strip_prefix('#')?, 16).ok().map(|c| Color::from_argb_encoded(0xff00_0000 | c))
 }
 
 /// Stessa luminosità per tutti i riquadri, così il testo si legge sempre (come oklch nella pagina).
@@ -197,6 +229,28 @@ fn tile_color(id: &str, color: &str) -> Color {
         out(-1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s),
         out(-0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s),
     )
+}
+
+/// La forma d'onda in pixel dello schermo: barre bianche, colorate poi dalla finestra.
+fn wave_image(wave: &Wave, width: u32, height: u32, scale: f32) -> slint::Image {
+    let step = ((4.0 * scale).round() as u32).max(3);
+    let thick = (step * 5 / 8).max(2);
+    let bars = (width / step).max(1);
+    let mut image = SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+    let pixels = image.make_mut_slice();
+    for b in 0..bars {
+        let (from, to) = ((b * waves::BARS as u32 / bars) as usize, ((b + 1) * waves::BARS as u32).div_ceil(bars) as usize);
+        let part = &wave[from..to.min(waves::BARS)];
+        let level = part.iter().map(|v| *v as f32).sum::<f32>() / part.len() as f32 / 255.0;
+        let tall = ((level * height as f32).round() as u32).clamp(2, height);
+        let top = (height - tall) / 2;
+        for y in top..top + tall {
+            for x in b * step..(b * step + thick).min(width) {
+                pixels[(y * width + x) as usize] = slint::Rgba8Pixel::new(255, 255, 255, 255);
+            }
+        }
+    }
+    slint::Image::from_rgba8_premultiplied(image)
 }
 
 /// Apre un indirizzo o una cartella con il programma del sistema.
@@ -269,6 +323,12 @@ impl Ui {
             ui.set(json!({"lang": lang}));
             ui.act(|_| { later(|ui| ui.translate()); Ok(()) });
         });
+        w.set_themes(theme_colors());
+        w.set_theme_names(strings(THEMES.iter().map(|(name, _)| name.to_string())));
+        on!(ui.on_pick_theme(i) { 
+            let color = THEMES[i.clamp(0, THEMES.len() as i32 - 1) as usize].1;
+            ui.act(move |core| core.set_color(color));
+        });
         on!(ui.on_refresh_devices() { ui.load_devices(); });
         on!(ui.on_chip(id) {
             // subito, così due clic veloci non si annullano
@@ -335,7 +395,11 @@ impl Ui {
         on!(ui.on_rescan() { ui.load_local(); });
         on!(ui.on_load_more() { ui.load_online(); });
         on!(ui.on_open_link(what) {
-            let url = if what == "cable" { "https://vb-audio.com/Cable/".into() } else { ui.core.updater.state.lock().unwrap().url.clone() };
+            let url = match what.as_str() {
+                "cable" => "https://vb-audio.com/Cable/".into(),
+                "themes" => "https://github.com/PalMath4213/PalMix-Themes".into(),
+                _ => ui.core.updater.state.lock().unwrap().url.clone(),
+            };
             open_outside(url.as_ref());
         });
         on!(ui.on_check_update() {
@@ -393,9 +457,7 @@ impl Ui {
     }
 
     fn present(&self) {
-        let _ = self.window.show();
-        self.window.window().set_minimized(false);
-        self.window.window().with_winit_window(|w: &winit::window::Window| w.focus_window());
+        bring_forward(self.window.window());
     }
 
     // --- comandi ---
@@ -429,6 +491,7 @@ impl Ui {
         if !self.window.window().is_visible() || self.window.window().is_minimized() {
             return;
         }
+        self.core.refresh_look();
         let w = &self.window;
         let pending = std::mem::take(&mut self.data.borrow_mut().pending);
         if !pending.is_empty() {
@@ -455,6 +518,11 @@ impl Ui {
                 (d.playing, d.loading) = (playing, loading);
             }
             self.show_playing();
+        }
+        let ready = self.core.waves.changes.load(Relaxed);
+        if self.data.borrow().waves != ready {
+            self.data.borrow_mut().waves = ready;
+            self.layout();
         }
         self.show_update();
         let error = Some(self.data.borrow().action_error.clone()).filter(|e| !e.is_empty()).unwrap_or_else(|| self.core.engine.error());
@@ -486,6 +554,17 @@ impl Ui {
         w.set_hear(s.hear);
         w.set_auto_on(s.auto_on);
         w.set_lan(s.lan);
+        let look = self.core.look();
+        paint(&w.global::<Theme>(), &look);
+        w.set_arrange(look.layout as i32);
+        w.set_tile_height(TILES[look.tiles as usize]);
+        let moved = { let mut d = self.data.borrow_mut(); std::mem::replace(&mut d.look, look.clone()) != look };
+        if moved {
+            let weak = Rc::downgrade(self);
+            // dopo che la finestra si è ridisposta
+            slint::Timer::single_shot(Duration::from_millis(0), move || { if let Some(ui) = weak.upgrade() { ui.layout(); } });
+        }
+        w.set_theme(THEMES.iter().position(|(_, c)| *c == look.color).map_or(-1, |i| i as i32));
         w.set_mic_name(self.core.mic_name().into());
         w.set_language(match s.lang.as_str() { "it" => 1, "en" => 2, _ => 0 });
         let old = {
@@ -636,6 +715,8 @@ impl Ui {
             }
         });
         self.window.set_retry("".into());
+        self.core.waves.forget(false);
+        self.data.borrow_mut().wanted.clear();
         if source == ONLINE {
             {
                 let mut d = self.data.borrow_mut();
@@ -696,8 +777,10 @@ impl Ui {
         if width < 50.0 {
             return;
         }
-        let columns = ((width / 170.0) as usize).max(2);
-        let row = TILE + GAP;
+        let (style, size) = { let d = self.data.borrow(); (d.look.tiles as usize, d.look.size as usize) };
+        let (least, narrow) = if style == 2 { (1, [270.0, 380.0, 560.0][size]) } else { (2, [140.0, 170.0, 230.0][size]) };
+        let columns = ((width / narrow) as usize).max(least);
+        let row = TILES[style] + GAP;
         let cell = (width - 2.0 * EDGE - GAP * (columns - 1) as f32) / columns as f32;
         let total = self.data.borrow().entries.len();
         let content = (total.div_ceil(columns) as f32 * row).max(0.0) + 70.0; // spazio per la barra dei suoni in corso
@@ -709,6 +792,7 @@ impl Ui {
         if self.tiles.row_count() != slots {
             self.tiles.set_vec(vec![Sound::default(); slots]);
         }
+        self.show_waves(first, slots, if style == 2 { (cell - 106.0) * 0.45 } else { cell - 24.0 });
         {
             let d = self.data.borrow();
             let favorites = self.window.get_source() == FAVORITES && self.window.get_search().is_empty();
@@ -719,11 +803,12 @@ impl Ui {
                     None => Sound { shown: false, playing: false, ..old.clone() },
                     Some(e) => {
                         let progress = d.playing.iter().find(|(n, _)| *n == e.id).map(|p| p.1);
+                        let (wave, loud) = d.images.get(&e.id).cloned().unwrap_or_default();
                         Sound {
                             title: if old.title == e.title.as_str() { old.title.clone() } else { e.title.as_str().into() },
                             color: tile_color(&e.id, &e.color), x: EDGE + (i % columns) as f32 * (cell + GAP), y: 4.0 + (i / columns) as f32 * row, width: cell,
                             favorite: d.favorites.contains(&e.id), key: if favorites && i < 9 { i as i32 + 1 } else { 0 },
-                            playing: progress.is_some(), loading: d.loading.contains(&e.id), progress: progress.unwrap_or(0.0), shown: true,
+                            playing: progress.is_some(), loading: d.loading.contains(&e.id), progress: progress.unwrap_or(0.0), shown: true, wave, loud,
                         }
                     }
                 };
@@ -734,6 +819,32 @@ impl Ui {
         }
         if self.window.get_source() == ONLINE && total > 0 && content - offset - height < 600.0 && self.window.get_retry().is_empty() {
             self.load_online();
+        }
+    }
+
+    /// Prepara le forme d'onda dei riquadri creati e chiede quelle che mancano.
+    fn show_waves(&self, first: usize, slots: usize, width: f32) {
+        let scale = self.window.window().scale_factor();
+        let size = ((width * scale) as u32, (WAVE * scale) as u32);
+        let mut d = self.data.borrow_mut();
+        let d = &mut *d;
+        if d.image_size != size || d.images.len() > 300 {
+            d.images.clear();
+            d.image_size = size;
+        }
+        let mut missing = Vec::new();
+        for e in d.entries.iter().skip(first).take(slots) {
+            if !d.images.contains_key(&e.id) {
+                match self.core.waves.get(&e.id) {
+                    Some(w) => drop(d.images.insert(e.id.clone(), (wave_image(&w, size.0.max(1), size.1.max(1), scale), waves::loudness(&w)))),
+                    None => missing.push(e.id.clone()),
+                }
+            }
+        }
+        // quelle appena arrivate non cambiano la richiesta: farebbero solo ripartire l'attesa
+        if missing.iter().any(|m| !d.wanted.contains(m)) {
+            self.core.waves.want(missing.iter().cloned());
+            d.wanted = missing;
         }
     }
 
@@ -783,7 +894,10 @@ impl Ui {
         let core = self.core.clone();
         std::thread::spawn(move || {
             let names = core.engine.scan_sounds();
+            core.waves.forget(true);
             later(move |ui| {
+                ui.data.borrow_mut().images.clear();
+                ui.data.borrow_mut().wanted.clear();
                 let entry = |id: String| Entry { title: id.rsplit_once('.').map_or(id.as_str(), |(s, _)| s).into(), id, color: String::new() };
                 ui.data.borrow_mut().local = names.into_iter().map(entry).collect();
                 if ui.window.get_source() == LOCAL {

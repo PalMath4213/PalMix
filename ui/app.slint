@@ -1,5 +1,5 @@
-import { Theme, Tr, Label, Btn, Switch, Slider, Meter, Segments, Line, Bar, Drop, Tile, Sound } from "widgets.slint";
-export { Tr, Sound }
+import { Theme, Tr, Label, Btn, Switch, Slider, Meter, Segments, Line, Bar, Drop, Tile, Sound, Swatches } from "widgets.slint";
+export { Tr, Sound, Theme }
 
 export struct Chip { id: string, text: string, on: bool }
 
@@ -53,6 +53,34 @@ component Chips inherits Rectangle {
     }
 }
 
+/// Cambia voce ed effetti: nella colonna dei comandi, o in una colonna sua.
+component VoicePanel inherits VerticalLayout {
+    in property <[Chip]> voices;
+    in property <[Chip]> effects;
+    in-out property <float> intensity;
+    in property <bool> hear;
+    in property <bool> on;
+    callback chip(string);
+    callback set-hear(bool);
+    callback set-intensity(float);
+    spacing: 11px;
+    Label { text: Tr.t("Cambia voce"); font-weight: 600; }
+    Switch { label: Tr.t("Senti la tua voce in cuffia"); checked: root.hear; toggled(v) => { root.set-hear(v); } }
+    if root.hear: Label {
+        text: root.on ? Tr.t("Usa le cuffie, con le casse fischia. Se premi Muta ti senti solo tu.") : Tr.t("Accendi il microfono per sentirti.");
+        color: Theme.dim; wrap: word-wrap;
+    }
+    Chips { chips: root.voices; toggled(id) => { root.chip(id); } }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Label { text: Tr.t("Effetti"); font-weight: 600; }
+        Label { text: Tr.t("puoi sommarli"); color: Theme.dim; }
+    }
+    Chips { chips: root.effects; toggled(id) => { root.chip(id); } }
+    Strip { name: "Intensità"; value <=> root.intensity; top: 100; meter: false; moved(v) => { root.set-intensity(v); } }
+}
+
 component Notice inherits Rectangle {
     in property <color> tone;
     in property <string> text;
@@ -60,7 +88,7 @@ component Notice inherits Rectangle {
     Rectangle {
         x: 0;
         width: parent.width - 12px;
-        border-radius: 12px;
+        border-radius: Theme.r(12px);
         background: root.tone;
     }
     HorizontalLayout {
@@ -88,10 +116,10 @@ component Dialog inherits Rectangle {
         height: content.preferred-height;
         y: (parent.height - self.height) / 2 + (1 - root.shown) * 16px;
         opacity: root.shown;
-        border-radius: 18px;
+        border-radius: Theme.r(18px);
         background: Theme.panel;
         border-width: 1px;
-        border-color: #ffffff17;
+        border-color: Theme.line;
         TouchArea { }
         content := VerticalLayout {
             padding: 22px;
@@ -140,6 +168,14 @@ export component Main inherits Window {
     in property <[string]> apps;
     in property <int> app;
     in property <int> language;
+    in property <[color]> themes;
+    in property <[string]> theme-names;
+    in property <int> theme;
+    in property <int> arrange; // disposizione: classica, specchiata, tre colonne, solo suoni
+    in property <length> tile-height: 136px;
+    in-out property <bool> controls-open; // con "solo suoni" i comandi si aprono sopra
+    property <bool> three: root.arrange == 2 && root.width >= 1080px;
+    property <bool> solo: root.arrange == 3;
     in property <[Chip]> voices;
     in property <[Chip]> effects;
     // suoni
@@ -181,6 +217,7 @@ export component Main inherits Window {
     callback pick-app(int);
     callback pick-list(int);
     callback pick-language(int);
+    callback pick-theme(int);
     callback refresh-devices;
     callback chip(string);
     callback pick-source(int);
@@ -209,7 +246,7 @@ export component Main inherits Window {
         capture-key-pressed(e) => {
             if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
             if (e.text == Key.Escape) {
-                if (root.phone-open || root.close-open) { root.phone-open = false; root.close-open = false; } else { root.stop-all(); }
+                if (root.phone-open || root.close-open) { root.phone-open = false; root.close-open = false; } else if (root.solo && root.controls-open) { root.controls-open = false; } else { root.stop-all(); }
                 keys.focus();
                 return accept;
             }
@@ -224,9 +261,22 @@ export component Main inherits Window {
             Rectangle {
                 height: 54px;
                 background: Theme.panel;
-                Label { x: 18px; text: "PalMix"; font-size: 16px; font-weight: 700; }
+                if !root.solo: Label { x: 18px; text: "PalMix"; font-size: 16px; font-weight: 700; }
+                if root.solo: HorizontalLayout {
+                    x: 14px;
+                    y: 10px;
+                    width: self.preferred-width;
+                    height: 34px;
+                    spacing: 6px;
+                    Btn { text: Tr.t("Comandi"); checkable: true; checked: root.controls-open; clicked => { root.controls-open = !root.controls-open; } }
+                    Btn {
+                        text: root.on ? Tr.t("In onda") : Tr.t("Accendi"); weight: 700; enabled: !root.power-busy; checked: root.on;
+                        base: Theme.text; base-hover: white; ink: #0e0f11; checked-base: Theme.live; checked-ink: #0e0f11;
+                        clicked => { root.power(); }
+                    }
+                }
                 HorizontalLayout {
-                    x: max(100px, (parent.width - self.preferred-width) / 2);
+                    x: max(root.solo ? 212px : 100px, (parent.width - self.preferred-width) / 2);
                     y: 10px;
                     width: self.preferred-width;
                     height: 34px;
@@ -235,7 +285,7 @@ export component Main inherits Window {
                         text: Tr.t(text);
                         checkable: true;
                         checked: root.source == i;
-                        clicked => { root.source = i; root.pick-source(i); }
+                        clicked => { root.source = i; root.pick-source(i); keys.focus(); }
                     }
                 }
                 Btn {
@@ -243,13 +293,200 @@ export component Main inherits Window {
                     width: self.min-width;
                     height: 34px;
                     text: Tr.t("Usa il telefono");
+                    icon: "M 9 3 L 15 3 Q 17 3 17 5 L 17 19 Q 17 21 15 21 L 9 21 Q 7 21 7 19 L 7 5 Q 7 3 9 3 Z M 11 18 L 13 18";
                     base: transparent;
                     clicked => { root.open-phone(); }
                 }
             }
-            HorizontalLayout {
-                // colonna dei comandi
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                // suoni
                 Rectangle {
+                    x: root.solo || root.arrange == 1 ? 0px : 350px;
+                    width: parent.width - (root.solo ? 0px : root.three ? 660px : 350px);
+                    height: parent.height;
+                    VerticalLayout {
+                        padding-top: 14px;
+                        padding-left: 18px;
+                        padding-right: 6px;
+                        spacing: 12px;
+                        if root.setup-text != "": Notice {
+                            tone: #4a3a17;
+                            text: root.setup-text;
+                            Btn { text: Tr.t("Scarica VB-CABLE"); base: Theme.warn; base-hover: Theme.warn.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("cable"); } }
+                        }
+                        if root.news != "": Notice {
+                            tone: #17352a;
+                            text: root.news;
+                            Btn { text: root.news-full ? Tr.t("Scarica") : Tr.t("Novità"); base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("update"); } }
+                            if !root.news-full: Btn {
+                                text: root.updating ? Tr.t("Aggiorno…") : Tr.t("Aggiorna e riavvia"); enabled: !root.updating;
+                                base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px;
+                                clicked => { root.install-update(); }
+                            }
+                        }
+                        if root.error != "": Notice { tone: #4a1d1b; text: root.error; }
+                        HorizontalLayout {
+                            height: 38px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-height: 38px;
+                                border-radius: min(Theme.r(12px), self.height / 2);
+                                background: search-input.has-focus ? Theme.soft-hover : Theme.soft;
+                                animate background { duration: Theme.quick; }
+                                TouchArea { mouse-cursor: text; clicked => { search-input.focus(); } }
+                                search-input := TextInput {
+                                    x: 14px;
+                                    width: parent.width - 52px;
+                                    height: parent.height;
+                                    vertical-alignment: center;
+                                    single-line: true;
+                                    font-size: 14px;
+                                    color: Theme.text;
+                                    selection-background-color: #5b8cff;
+                                    accessible-role: text-input;
+                                    accessible-label: hint.text;
+                                    edited => { root.searched(); }
+                                }
+                                hint := Label {
+                                    x: 14px;
+                                    width: parent.width - 24px;
+                                    overflow: elide;
+                                    visible: search-input.text == "" && search-input.preedit-text == "";
+                                    text: root.source == 0 ? Tr.t("Cerca nei preferiti") : root.source == 1 ? Tr.t("Cerca in tutto Myinstants") : Tr.t("Cerca nei miei suoni");
+                                    color: Theme.dim;
+                                }
+                                if search-input.text != "": TouchArea {
+                                    x: parent.width - 36px;
+                                    width: 32px;
+                                    mouse-cursor: pointer;
+                                    clicked => { search-input.text = ""; root.searched(); search-input.focus(); }
+                                    Label { text: "×"; color: Theme.dim; font-size: 20px; }
+                                }
+                            }
+                            if root.source == 1: Drop {
+                                label: Tr.t("Elenchi di Myinstants"); options: root.lists; current: root.list; width: 200px;
+                                enabled: search-input.text == "";
+                                selected(i) => { root.pick-list(i); }
+                            }
+                            if root.source == 2: Btn { text: Tr.t("Aggiungi file"); clicked => { root.add-files(); } }
+                            if root.source == 2: Btn { text: Tr.t("Apri cartella"); clicked => { root.open-folder(); } }
+                            if root.source == 2: Btn { text: Tr.t("Aggiorna"); clicked => { root.rescan(); } }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            clip: true;
+                            grid := Flickable {
+                                x: 0;
+                                width: parent.width - 12px;
+                                interactive: false;
+                                content-height: root.sounds-height + (root.retry != "" ? 60px : 0px);
+                                changed content-y => { root.layout(); }
+                                changed width => { root.layout(); }
+                                changed height => { root.layout(); }
+                                Rectangle {
+                                    y: (1 - self.shift) * 12px;
+                                    height: grid.content-height;
+                                    property <float> shift: root.appear;
+                                    animate shift { duration: root.fresh ? 0ms : 200ms; easing: ease-out; }
+                                    opacity: self.shift;
+                                    for sound[i] in root.sounds: Tile {
+                                        x: sound.x;
+                                        y: sound.y;
+                                        width: sound.width;
+                                        height: root.tile-height;
+                                        visible: sound.shown;
+                                        sound: sound;
+                                        clicked => { root.play(i); keys.focus(); }
+                                        starred => { root.star(i); keys.focus(); }
+                                    }
+                                    if root.retry != "": Btn {
+                                        x: (parent.width - self.width) / 2;
+                                        y: root.sounds-height + 10px;
+                                        width: self.min-width;
+                                        height: 36px;
+                                        text: root.retry;
+                                        clicked => { root.load-more(); }
+                                    }
+                                    if root.empty != "": Label {
+                                        x: 6px;
+                                        y: 6px;
+                                        width: min(480px, parent.width - 12px);
+                                        text: root.empty;
+                                        color: Theme.dim;
+                                        font-size: 16px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            Bar {
+                                x: parent.width - self.width;
+                                height: grid.height;
+                                view: grid.height;
+                                content: grid.content-height;
+                                offset <=> grid.content-y;
+                            }
+                        }
+                    }
+                    // suoni in corso: la barra sale quando ce n'è almeno uno
+                    Rectangle {
+                        property <bool> open: root.now.length > 0;
+                        property <float> up: self.open ? 1 : 0;
+                        animate up { duration: 190ms; easing: ease-out; }
+                        visible: self.up > 0;
+                        x: parent.width - self.width - 26px;
+                        y: parent.height - (self.height + 18px) * self.up;
+                        width: min(bar.preferred-width, parent.width - 40px);
+                        height: 50px;
+                        border-radius: Theme.r(16px);
+                        background: Theme.card;
+                        clip: true;
+                        bar := HorizontalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            for name[i] in root.now: Btn { text: name; max-width: 190px; min-width: 60px; horizontal-stretch: 1; clicked => { root.stop-one(i); } }
+                            Btn { text: Tr.t("Ferma tutto"); base: Theme.text; base-hover: white; ink: Theme.back; weight: 700; clicked => { root.stop-all(); } }
+                        }
+                    }
+                }
+                // terza colonna: la voce
+                if root.three: Rectangle {
+                    x: parent.width - 310px;
+                    width: 310px;
+                    height: parent.height;
+                    background: Theme.panel;
+                    clip: true;
+                    aside := Flickable {
+                        interactive: false;
+                        content-height: spoken.preferred-height;
+                        spoken := VerticalLayout {
+                            width: aside.width;
+                            padding: 18px;
+                            padding-top: 14px;
+                            VoicePanel {
+                                voices: root.voices; effects: root.effects; intensity <=> root.intensity; hear: root.hear; on: root.on;
+                                chip(id) => { root.chip(id); }
+                                set-hear(v) => { root.set-switch("hear", v); }
+                                set-intensity(v) => { root.set-number("intensity", v); }
+                            }
+                        }
+                    }
+                    Bar { x: parent.width - self.width; height: aside.height; view: aside.height; content: aside.content-height; offset <=> aside.content-y; }
+                }
+                // colonna dei comandi
+                if root.solo && root.controls-open: TouchArea {
+                    clicked => { root.controls-open = false; }
+                    Rectangle { background: #0000008c; }
+                }
+                Rectangle {
+                    property <length> out: root.solo && !root.controls-open ? 350px : 0px;
+                    animate out { duration: 180ms; easing: ease-out; }
+                    visible: self.out < 350px;
+                    x: root.arrange == 1 ? parent.width - 350px : -self.out;
+                    height: parent.height;
                     width: 350px;
                     background: Theme.panel;
                     clip: true;
@@ -341,23 +578,20 @@ export component Main inherits Window {
                                 clicked => { root.set-switch("bypass", !root.bypass); }
                             }
                             Line { }
-                            Label { text: Tr.t("Cambia voce"); font-weight: 600; }
-                            Switch { label: Tr.t("Senti la tua voce in cuffia"); checked: root.hear; toggled(v) => { root.set-switch("hear", v); } }
-                            if root.hear: Label {
-                                text: root.on ? Tr.t("Usa le cuffie, con le casse fischia. Se premi Muta ti senti solo tu.") : Tr.t("Accendi il microfono per sentirti.");
-                                color: Theme.dim; wrap: word-wrap;
+                            if !root.three: VoicePanel {
+                                voices: root.voices; effects: root.effects; intensity <=> root.intensity; hear: root.hear; on: root.on;
+                                chip(id) => { root.chip(id); }
+                                set-hear(v) => { root.set-switch("hear", v); }
+                                set-intensity(v) => { root.set-number("intensity", v); }
                             }
-                            Chips { chips: root.voices; toggled(id) => { root.chip(id); } }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                Label { text: Tr.t("Effetti"); font-weight: 600; }
-                                Label { text: Tr.t("puoi sommarli"); color: Theme.dim; }
-                            }
-                            Chips { chips: root.effects; toggled(id) => { root.chip(id); } }
-                            Strip { name: "Intensità"; value <=> root.intensity; top: 100; meter: false; moved(v) => { root.set-number("intensity", v); } }
                             Line { }
                             Switch { label: Tr.t("Accendi il microfono all'avvio di PalMix"); checked: root.auto-on; toggled(v) => { root.set-switch("auto_on", v); } }
+                            VerticalLayout {
+                                spacing: 7px;
+                                Label { text: Tr.t("Colore"); color: Theme.dim; }
+                                Swatches { label: Tr.t("Colore"); colors: root.themes; names: root.theme-names; current: root.theme; picked(i) => { root.pick-theme(i); } }
+                                Btn { text: Tr.t("Altri aspetti con PalMix Temi"); clicked => { root.open-link("themes"); } }
+                            }
                             HorizontalLayout {
                                 spacing: 10px;
                                 Label { text: Tr.t("Lingua"); color: Theme.dim; horizontal-stretch: 1; }
@@ -380,155 +614,6 @@ export component Main inherits Window {
                         view: side.height;
                         content: side.content-height;
                         offset <=> side.content-y;
-                    }
-                }
-                // suoni
-                Rectangle {
-                    horizontal-stretch: 1;
-                    VerticalLayout {
-                        padding-top: 14px;
-                        padding-left: 18px;
-                        padding-right: 6px;
-                        spacing: 12px;
-                        if root.setup-text != "": Notice {
-                            tone: #4a3a17;
-                            text: root.setup-text;
-                            Btn { text: Tr.t("Scarica VB-CABLE"); base: Theme.warn; base-hover: Theme.warn.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("cable"); } }
-                        }
-                        if root.news != "": Notice {
-                            tone: #17352a;
-                            text: root.news;
-                            Btn { text: root.news-full ? Tr.t("Scarica") : Tr.t("Novità"); base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px; clicked => { root.open-link("update"); } }
-                            if !root.news-full: Btn {
-                                text: root.updating ? Tr.t("Aggiorno…") : Tr.t("Aggiorna e riavvia"); enabled: !root.updating;
-                                base: Theme.ok; base-hover: Theme.ok.brighter(20%); ink: Theme.back; weight: 600; max-height: 36px;
-                                clicked => { root.install-update(); }
-                            }
-                        }
-                        if root.error != "": Notice { tone: #4a1d1b; text: root.error; }
-                        HorizontalLayout {
-                            height: 38px;
-                            padding-right: 12px;
-                            spacing: 8px;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                min-height: 38px;
-                                border-radius: 12px;
-                                background: search-input.has-focus ? #ffffff1e : Theme.soft;
-                                animate background { duration: Theme.quick; }
-                                TouchArea { mouse-cursor: text; clicked => { search-input.focus(); } }
-                                search-input := TextInput {
-                                    x: 14px;
-                                    width: parent.width - 52px;
-                                    height: parent.height;
-                                    vertical-alignment: center;
-                                    single-line: true;
-                                    font-size: 14px;
-                                    color: Theme.text;
-                                    selection-background-color: #5b8cff;
-                                    accessible-role: text-input;
-                                    accessible-label: hint.text;
-                                    edited => { root.searched(); }
-                                }
-                                hint := Label {
-                                    x: 14px;
-                                    width: parent.width - 24px;
-                                    overflow: elide;
-                                    visible: search-input.text == "" && search-input.preedit-text == "";
-                                    text: root.source == 0 ? Tr.t("Cerca nei preferiti") : root.source == 1 ? Tr.t("Cerca in tutto Myinstants") : Tr.t("Cerca nei miei suoni");
-                                    color: Theme.dim;
-                                }
-                                if search-input.text != "": TouchArea {
-                                    x: parent.width - 36px;
-                                    width: 32px;
-                                    mouse-cursor: pointer;
-                                    clicked => { search-input.text = ""; root.searched(); search-input.focus(); }
-                                    Label { text: "×"; color: Theme.dim; font-size: 20px; }
-                                }
-                            }
-                            if root.source == 1: Drop {
-                                label: Tr.t("Elenchi di Myinstants"); options: root.lists; current: root.list; width: 200px;
-                                enabled: search-input.text == "";
-                                selected(i) => { root.pick-list(i); }
-                            }
-                            if root.source == 2: Btn { text: Tr.t("Aggiungi file"); clicked => { root.add-files(); } }
-                            if root.source == 2: Btn { text: Tr.t("Apri cartella"); clicked => { root.open-folder(); } }
-                            if root.source == 2: Btn { text: Tr.t("Aggiorna"); clicked => { root.rescan(); } }
-                        }
-                        Rectangle {
-                            vertical-stretch: 1;
-                            clip: true;
-                            grid := Flickable {
-                                x: 0;
-                                width: parent.width - 12px;
-                                interactive: false;
-                                content-height: root.sounds-height + (root.retry != "" ? 60px : 0px);
-                                changed content-y => { root.layout(); }
-                                changed width => { root.layout(); }
-                                changed height => { root.layout(); }
-                                Rectangle {
-                                    y: (1 - self.shift) * 12px;
-                                    height: grid.content-height;
-                                    property <float> shift: root.appear;
-                                    animate shift { duration: root.fresh ? 0ms : 200ms; easing: ease-out; }
-                                    opacity: self.shift;
-                                    for sound[i] in root.sounds: Tile {
-                                        x: sound.x;
-                                        y: sound.y;
-                                        width: sound.width;
-                                        height: 118px;
-                                        visible: sound.shown;
-                                        sound: sound;
-                                        clicked => { root.play(i); keys.focus(); }
-                                        starred => { root.star(i); keys.focus(); }
-                                    }
-                                    if root.retry != "": Btn {
-                                        x: (parent.width - self.width) / 2;
-                                        y: root.sounds-height + 10px;
-                                        width: self.min-width;
-                                        height: 36px;
-                                        text: root.retry;
-                                        clicked => { root.load-more(); }
-                                    }
-                                    if root.empty != "": Label {
-                                        x: 6px;
-                                        y: 6px;
-                                        width: min(480px, parent.width - 12px);
-                                        text: root.empty;
-                                        color: Theme.dim;
-                                        font-size: 16px;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                            }
-                            Bar {
-                                x: parent.width - self.width;
-                                height: grid.height;
-                                view: grid.height;
-                                content: grid.content-height;
-                                offset <=> grid.content-y;
-                            }
-                        }
-                    }
-                    // suoni in corso: la barra sale quando ce n'è almeno uno
-                    Rectangle {
-                        property <bool> open: root.now.length > 0;
-                        property <float> up: self.open ? 1 : 0;
-                        animate up { duration: 190ms; easing: ease-out; }
-                        visible: self.up > 0;
-                        x: parent.width - self.width - 26px;
-                        y: parent.height - (self.height + 18px) * self.up;
-                        width: min(bar.preferred-width, parent.width - 40px);
-                        height: 50px;
-                        border-radius: 16px;
-                        background: Theme.card;
-                        clip: true;
-                        bar := HorizontalLayout {
-                            padding: 8px;
-                            spacing: 6px;
-                            for name[i] in root.now: Btn { text: name; max-width: 190px; min-width: 60px; horizontal-stretch: 1; clicked => { root.stop-one(i); } }
-                            Btn { text: Tr.t("Ferma tutto"); base: Theme.text; base-hover: white; ink: Theme.back; weight: 700; clicked => { root.stop-all(); } }
-                        }
                     }
                 }
             }

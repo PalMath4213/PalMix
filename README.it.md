@@ -16,11 +16,11 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 
 | Sistema | File | Come |
 |---|---|---|
-| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.0.flatpak` | `flatpak install --user PalMix-2.0.0.flatpak` |
-| Debian, Ubuntu, Mint | `palmix_2.0.0_amd64.deb` | `sudo apt install ./palmix_2.0.0_amd64.deb` |
-| Qualsiasi Linux con PipeWire | `PalMix-2.0.0-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
-| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.0-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
-| Windows 10/11 | `PalMix-2.0.0-setup.exe` | doppio clic |
+| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.1.flatpak` | `flatpak install --user PalMix-2.0.1.flatpak` |
+| Debian, Ubuntu, Mint | `palmix_2.0.1_amd64.deb` | `sudo apt install ./palmix_2.0.1_amd64.deb` |
+| Qualsiasi Linux con PipeWire | `PalMix-2.0.1-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.1-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
+| Windows 10/11 | `PalMix-2.0.1-setup.exe` | doppio clic |
 
 Lo zip e l'AppImage usano alcuni strumenti di PipeWire, che potrebbero mancare:
 
@@ -57,10 +57,15 @@ PalMix parla italiano e inglese: segue la lingua del sistema, oppure la scegli i
   *Intensità* li regola tutti insieme.
 - **Senti la tua voce in cuffia**: ti ascolti come ti sentono gli altri. Se premi *Muta* ti senti solo tu,
   comodo per provare le voci.
+- **Colore**: lo scegli in fondo ai comandi e vale anche sul telefono. Per qualsiasi colore, quattro disposizioni e tre
+  aspetti dei suoni c'è un programma a parte, derivato da questo:
+  [PalMix Temi](https://github.com/PalMath4213/PalMix-Themes). Cambia PalMix mentre lo guardi.
 - **Aggiornamenti**: PalMix li cerca su GitHub all'avvio e ogni sei ore. Premi *Aggiorna e riavvia*: non serve
   reinstallare. Se cambia anche il resto, ti manda al pacchetto completo.
 - **Myinstants**: tutti i suoni del sito. Cerchi o scorri, clicchi e il suono si scarica al momento,
   solo in memoria. Serve internet.
+- **Forma d'onda**: sotto ogni suono vedi quanto è forte prima di farlo partire. Barre basse = piano, gialle = forte,
+  rosse = fortissimo. Quelle di Myinstants si calcolano scaricando il suono una volta sola.
 - **Preferiti**: i suoni con la stella, uguali su PC e telefono. I tasti **1–9** suonano i primi nove.
 - **I miei suoni**: premi *Aggiungi file*. Su Windows puoi anche trascinarli nella finestra.
 - Clicca un suono per avviarlo, cliccalo di nuovo per fermarlo. **Esc** li ferma tutti, **/** apre la ricerca.
@@ -99,6 +104,8 @@ I collegamenti fatti a mano si perdono quando il browser riapre il flusso audio.
     src/denoise.rs              rimozione del rumore, leggera e completa (libreria in lib/)
     src/decode.rs               lettura di MP3 e WAV
     src/online.rs               catalogo Myinstants
+    src/look.rs                 colore e disposizione (il file che cambia anche PalMix Temi)
+    src/waves.rs                forme d'onda e volume dei suoni
     src/core.rs, settings.rs    comandi e impostazioni
     src/ui.rs, ui/              finestra
     src/server.rs, static/      pagina per il telefono

@@ -87,6 +87,12 @@ function render(s) {
   const lit = Math.round(percent(s.levels.out) / 100 * 24);
   [...$("leds").children].forEach((led, i) => led.classList.toggle("on", i < lit));
   $("xruns").textContent = s.xruns > 5 ? T("{n} interruzioni", { n: s.xruns }) : "";
+  const page = document.documentElement;
+  page.toggleAttribute("data-tinted", !!s.theme.color);
+  page.toggleAttribute("data-black", s.theme.black);
+  if (s.theme.color) page.style.setProperty("--a", s.theme.color);
+  page.style.setProperty("--s", s.theme.strength * 2);
+  for (const b of $("themes").children) b.setAttribute("aria-pressed", b.dataset.color === s.theme.color);
   renderFavorites(c.favorites);
   for (const b of document.querySelectorAll(".sound")) {
     const p = s.playing[b.dataset.name];
@@ -168,15 +174,52 @@ function el(tag, className, text) {
   return e;
 }
 
+// --- forma d'onda: si chiede quando il riquadro si vede, due alla volta ---
+
+const waves = new Map(); // id -> { loud, bars }
+const waveQueue = new Set();
+let waveBusy = 0;
+const waveSeen = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) isIntersecting ? waveQueue.add(target) : waveQueue.delete(target);
+  setTimeout(nextWave, 200); // scorrendo in fretta non si chiede niente
+});
+async function nextWave() {
+  while (waveBusy < 2 && waveQueue.size) {
+    const [target] = waveQueue;
+    waveQueue.delete(target);
+    if (!target.isConnected) continue;
+    const id = target.parentNode.dataset.name;
+    waveBusy++;
+    try {
+      if (!waves.has(id)) waves.set(id, await api("wave?name=" + encodeURIComponent(id)));
+      drawWave(target, waves.get(id));
+      waveSeen.unobserve(target);
+    } catch { /* senza rete resta la linea piatta */ } finally {
+      waveBusy--;
+    }
+  }
+}
+function drawWave(target, { loud, bars }) {
+  if (!loud) return;
+  const n = 32;
+  const path = Array.from({ length: n }, (_, i) => {
+    const h = Math.max(1.5, (bars[2 * i] + bars[2 * i + 1]) / 510 * 26);
+    return `M${i * 4} ${13 - h / 2}h2.5v${h}h-2.5z`;
+  }).join("");
+  const svg = `<svg viewBox="0 0 126.5 26" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`;
+  target.dataset.loud = loud;
+  target.innerHTML = svg + svg; // sotto tutta, sopra la parte già suonata
+}
+
 function soundTile({ id, title, color }) {
   titles[id] = title;
   const tile = el("div", "tile");
   const b = el("button", "sound");
   b.dataset.name = id;
   tile.style.setProperty("--c", colorOf(id, color));
-  const eq = el("span", "eq");
-  eq.append(el("i"), el("i"), el("i"));
-  b.append(el("span", "progress"), eq, el("span", "title", title));
+  const wave = el("span", "wave");
+  b.append(el("span", "push"), el("span", "title", title), wave);
+  waveSeen.observe(wave);
   b.onclick = () => toggleSound(id);
   const star = el("button", "fav");
   star.dataset.id = id;
@@ -446,6 +489,15 @@ async function start(s) {
   info = await api("info");
   if (info.lang !== lang) setLanguage(info.lang);
   $("lang").value = s.settings.lang;
+  $("themes").replaceChildren(...info.themes.map(([name, color]) => {
+    const b = document.createElement("button");
+    b.dataset.color = color;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.style.setProperty("--t", color || "#747882");
+    b.onclick = () => act("theme", { color });
+    return b;
+  }));
   $("about").hidden = !info.local || !s.update.enabled;
   $("phone").hidden = $("folder").hidden = !info.local;
   if (info.setup) {
