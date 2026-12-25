@@ -267,6 +267,39 @@ fn open_outside(target: &std::ffi::OsStr) {
     }
 }
 
+/// Apre PalMix Temi, che nella nostra cartella lascia un biglietto con il modo di aprirlo e lo riscrive a
+/// ogni avvio. Se non c'è, o non si apre, porta alla sua pagina.
+fn open_themes() {
+    std::thread::spawn(|| {
+        let note = crate::paths::config().with_file_name("themes-app"); // PalMix Temi, src/link.rs
+        let changed = || note.metadata().and_then(|m| m.modified()).ok();
+        let (before, text) = (changed(), std::fs::read_to_string(&note).unwrap_or_default());
+        let started = match text.trim() {
+            "" => false,
+            "link" => {
+                open_outside("palmix-themes:open".as_ref());
+                true
+            }
+            // le variabili di una AppImage confonderebbero l'altro programma
+            path => match std::process::Command::new(path).env_remove("APPIMAGE").env_remove("APPDIR").spawn() {
+                Ok(mut child) => {
+                    std::thread::spawn(move || child.wait());
+                    true
+                }
+                Err(_) => false,
+            },
+        };
+        for _ in 0..if started { 80 } else { 0 } {
+            std::thread::sleep(Duration::from_millis(100));
+            if changed() != before {
+                return;
+            }
+        }
+        let _ = std::fs::remove_file(&note);
+        open_outside("https://github.com/PalMath4213/PalMix-Themes".as_ref());
+    });
+}
+
 macro_rules! on {
     ($ui:ident . $event:ident ( $($arg:ident),* ) $body:block) => {{
         let weak = Rc::downgrade($ui);
@@ -397,7 +430,7 @@ impl Ui {
         on!(ui.on_open_link(what) {
             let url = match what.as_str() {
                 "cable" => "https://vb-audio.com/Cable/".into(),
-                "themes" => "https://github.com/PalMath4213/PalMix-Themes".into(),
+                "themes" => return open_themes(),
                 _ => ui.core.updater.state.lock().unwrap().url.clone(),
             };
             open_outside(url.as_ref());

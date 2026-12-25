@@ -16,11 +16,11 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 
 | Sistema | File | Come |
 |---|---|---|
-| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.1.flatpak` | `flatpak install --user PalMix-2.0.1.flatpak` |
-| Debian, Ubuntu, Mint | `palmix_2.0.1_amd64.deb` | `sudo apt install ./palmix_2.0.1_amd64.deb` |
-| Qualsiasi Linux con PipeWire | `PalMix-2.0.1-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
-| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.1-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
-| Windows 10/11 | `PalMix-2.0.1-setup.exe` | doppio clic |
+| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.2.flatpak` | `flatpak install --user PalMix-2.0.2.flatpak` |
+| Debian, Ubuntu, Mint | `palmix_2.0.2_amd64.deb` | `sudo apt install ./palmix_2.0.2_amd64.deb` |
+| Qualsiasi Linux con PipeWire | `PalMix-2.0.2-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.2-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
+| Windows 10/11 | `PalMix-2.0.2-setup.exe` | doppio clic |
 
 Lo zip e l'AppImage usano alcuni strumenti di PipeWire, che potrebbero mancare:
 
