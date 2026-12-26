@@ -1,6 +1,6 @@
 [package]
 name = "palmix"
-version = "2.0.2"
+version = "2.0.3"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Microphone mixer with voice changer, noise removal and soundboard"

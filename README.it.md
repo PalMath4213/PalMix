@@ -16,35 +16,35 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 
 | Sistema | File | Come |
 |---|---|---|
-| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.2.flatpak` | `flatpak install --user PalMix-2.0.2.flatpak` |
-| Debian, Ubuntu, Mint | `palmix_2.0.2_amd64.deb` | `sudo apt install ./palmix_2.0.2_amd64.deb` |
-| Qualsiasi Linux con PipeWire | `PalMix-2.0.2-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
-| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.2-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
-| Windows 10/11 | `PalMix-2.0.2-setup.exe` | doppio clic |
+| Bazzite, Fedora Atomic, qualsiasi Linux con Flatpak | `PalMix-2.0.3.flatpak` | `flatpak install --user PalMix-2.0.3.flatpak` |
+| Debian, Ubuntu, Mint | `palmix_2.0.3_amd64.deb` | `sudo apt install ./palmix_2.0.3_amd64.deb` |
+| Qualsiasi Linux con PipeWire | `PalMix-2.0.3-linux-x86_64.zip` | estrai, poi `bash install.sh` (`--remove` per togliere) |
+| Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.3-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
+| Windows 10/11 | `PalMix-2.0.3-setup.exe` | doppio clic |
 
 ### Dal terminale
 
 **Bazzite, Fedora e qualsiasi Linux con Flatpak**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2.flatpak
-flatpak install --user ./PalMix-2.0.2.flatpak
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/PalMix-2.0.3.flatpak
+flatpak install --user ./PalMix-2.0.3.flatpak
 flatpak run org.palmix.PalMix
 ```
 
 **Debian, Ubuntu, Mint**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/palmix_2.0.2_amd64.deb
-sudo apt install ./palmix_2.0.2_amd64.deb
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/palmix_2.0.3_amd64.deb
+sudo apt install ./palmix_2.0.3_amd64.deb
 ```
 
 **Senza installare (AppImage)**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2-x86_64.AppImage
-chmod +x PalMix-2.0.2-x86_64.AppImage
-./PalMix-2.0.2-x86_64.AppImage
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/PalMix-2.0.3-x86_64.AppImage
+chmod +x PalMix-2.0.3-x86_64.AppImage
+./PalMix-2.0.3-x86_64.AppImage
 ```
 
 ### Disinstallare
@@ -64,7 +64,7 @@ sudo apt remove palmix
 **AppImage**: cancella il file
 
 ```bash
-rm PalMix-2.0.2-x86_64.AppImage
+rm PalMix-2.0.3-x86_64.AppImage
 ```
 
 **Zip**: `bash install.sh --remove` dalla cartella estratta. **Windows**: Impostazioni → App → PalMix → Disinstalla.

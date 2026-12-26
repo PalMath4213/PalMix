@@ -32,35 +32,35 @@ Download the file for your system from the **Releases** page.
 
 | System | File | How |
 |---|---|---|
-| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-2.0.2.flatpak` | `flatpak install --user PalMix-2.0.2.flatpak` |
-| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_2.0.2_amd64.deb` | `sudo apt install ./palmix_2.0.2_amd64.deb` |
-| Any Linux with PipeWire | `PalMix-2.0.2-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
-| Any Linux with PipeWire, **without installing** | `PalMix-2.0.2-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
-| Windows 10/11 | `PalMix-2.0.2-setup.exe` | double-click |
+| Bazzite, Fedora Atomic, any Linux with Flatpak | `PalMix-2.0.3.flatpak` | `flatpak install --user PalMix-2.0.3.flatpak` |
+| Debian 12+, Ubuntu 24.04+, Mint 22+ | `palmix_2.0.3_amd64.deb` | `sudo apt install ./palmix_2.0.3_amd64.deb` |
+| Any Linux with PipeWire | `PalMix-2.0.3-linux-x86_64.zip` | extract, then `bash install.sh` (`--remove` to uninstall) |
+| Any Linux with PipeWire, **without installing** | `PalMix-2.0.3-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
+| Windows 10/11 | `PalMix-2.0.3-setup.exe` | double-click |
 
 ### From the terminal
 
 **Bazzite, Fedora and any Linux with Flatpak**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2.flatpak
-flatpak install --user ./PalMix-2.0.2.flatpak
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/PalMix-2.0.3.flatpak
+flatpak install --user ./PalMix-2.0.3.flatpak
 flatpak run org.palmix.PalMix
 ```
 
 **Debian, Ubuntu, Mint**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/palmix_2.0.2_amd64.deb
-sudo apt install ./palmix_2.0.2_amd64.deb
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/palmix_2.0.3_amd64.deb
+sudo apt install ./palmix_2.0.3_amd64.deb
 ```
 
 **Without installing (AppImage)**
 
 ```bash
-curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2-x86_64.AppImage
-chmod +x PalMix-2.0.2-x86_64.AppImage
-./PalMix-2.0.2-x86_64.AppImage
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.3/PalMix-2.0.3-x86_64.AppImage
+chmod +x PalMix-2.0.3-x86_64.AppImage
+./PalMix-2.0.3-x86_64.AppImage
 ```
 
 ### Uninstall
@@ -80,7 +80,7 @@ sudo apt remove palmix
 **AppImage**: delete the file
 
 ```bash
-rm PalMix-2.0.2-x86_64.AppImage
+rm PalMix-2.0.3-x86_64.AppImage
 ```
 
 **Zip**: `bash install.sh --remove` from the extracted folder. **Windows**: Settings → Apps → PalMix → Uninstall.
@@ -158,6 +158,9 @@ To build the packages you need podman, flatpak and the Freedesktop 25.08 runtime
 
 Every release must include the two `PalMix-X.Y.Z-update-rN-*.gz` files (the `update` target): they're what the built-in
 updater downloads. The version is in `Cargo.toml`, `N` is `RUNTIME` in `src/updates.rs`.
+
+The `*-launcher.*` files are the edition that PalLauncher installs: same program, plus an empty `lib/launcher` file that turns
+the built-in updater off, because PalLauncher does the updating. For a manual download use the files without `-launcher`.
 
 The window is made with [Slint](https://slint.dev) (`ui/`), the phone page is plain HTML and JavaScript (`static/`). Code
 comments are in Italian. Translations live in `src/en.rs` and `static/i18n.js`.

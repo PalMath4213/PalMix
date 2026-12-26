@@ -43,6 +43,12 @@ fn asset_name(version: Version) -> String {
     format!("PalMix-{}.{}.{}-update-r{RUNTIME}-{}.gz", version.0, version.1, version.2, if WINDOWS { "windows" } else { "linux" })
 }
 
+/// Pacchetto messo da PalLauncher: gli aggiornamenti li fa lui e PalMix non li cerca.
+/// Il segno sta in lib/, che ogni installazione rifà da capo.
+pub fn by_launcher() -> bool {
+    base().join("lib/launcher").exists()
+}
+
 // --- avvio ------------------------------------------------------------------------------
 
 fn tries(folder: &Path) -> u32 {
@@ -65,7 +71,7 @@ fn active() -> Option<PathBuf> {
 
 /// Se c'è un aggiornamento più nuovo, passa il comando a lui: ritorna solo se non c'è o non parte.
 pub fn hand_over() {
-    if std::env::var_os("PALMIX_ACTIVE").is_some() {
+    if std::env::var_os("PALMIX_ACTIVE").is_some() || by_launcher() {
         return;
     }
     let folders = std::fs::read_dir(updates()).into_iter().flatten().flatten().map(|e| e.path());
@@ -155,7 +161,7 @@ fn get(url: &str) -> Result<Vec<u8>, String> {
 
 impl Default for Updater {
     fn default() -> Self {
-        let state = State { enabled: !cfg!(debug_assertions), url: format!("{SITE}releases/latest"), ..Default::default() };
+        let state = State { enabled: !cfg!(debug_assertions) && !by_launcher(), url: format!("{SITE}releases/latest"), ..Default::default() };
         Updater { state: Mutex::new(state), found: Mutex::default(), checked: Mutex::default() }
     }
 }

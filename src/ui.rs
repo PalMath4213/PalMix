@@ -686,7 +686,7 @@ impl Ui {
         self.window.set_news(news.into());
         self.window.set_news_full(u.full);
         self.window.set_updating(u.busy || d.updating);
-        let extra = if !u.version.is_empty() { String::new() } else if !u.error.is_empty() { u.error } else if u.latest && d.asked { t("È l'ultima versione.") } else { String::new() };
+        let extra = if !u.version.is_empty() { String::new() } else if !u.error.is_empty() { u.error } else if u.latest && d.asked { t("È l'ultima versione.") } else if updates::by_launcher() { t("Si aggiorna da PalLauncher.") } else { String::new() };
         let version = format!("PalMix {}", updates::version());
         self.window.set_version_text(if extra.is_empty() { version } else { format!("{version}. {extra}") }.into());
     }

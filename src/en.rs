@@ -151,6 +151,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Senti la tua voce in cuffia", "Hear your voice in your headphones"),
     ("Sentili anche in cuffia", "Hear them in your headphones too"),
     ("Sezioni", "Sections"),
+    ("Si aggiorna da PalLauncher.", "Updated by PalLauncher."),
     ("Si possono aggiungere solo file .mp3 e .wav", "Only .mp3 and .wav files can be added"),
     ("Si può fare solo dal PC", "This can only be done on the PC"),
     ("Si può usare una sola voce alla volta", "Only one voice at a time"),
