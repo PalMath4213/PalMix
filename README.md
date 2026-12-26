@@ -38,6 +38,33 @@ Download the file for your system from the **Releases** page.
 | Any Linux with PipeWire, **without installing** | `PalMix-2.0.2-x86_64.AppImage` | make it executable (file properties, or `chmod +x`), then double-click |
 | Windows 10/11 | `PalMix-2.0.2-setup.exe` | double-click |
 
+### From the terminal
+
+**Bazzite, Fedora and any Linux with Flatpak**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2.flatpak
+flatpak install --user ./PalMix-2.0.2.flatpak
+flatpak run org.palmix.PalMix
+```
+
+**Debian, Ubuntu, Mint**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/palmix_2.0.2_amd64.deb
+sudo apt install ./palmix_2.0.2_amd64.deb
+```
+
+**Without installing (AppImage)**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2-x86_64.AppImage
+chmod +x PalMix-2.0.2-x86_64.AppImage
+./PalMix-2.0.2-x86_64.AppImage
+```
+
+### Requirements
+
 **Linux** needs PipeWire, the default on current distributions. The zip and the AppImage also use a few of its tools,
 which may be missing:
 

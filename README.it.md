@@ -22,6 +22,33 @@ Scarica il file per il tuo sistema dalla pagina **Releases**.
 | Qualsiasi Linux con PipeWire, **senza installare** | `PalMix-2.0.2-x86_64.AppImage` | rendilo eseguibile (proprietà del file, o `chmod +x`), poi doppio clic |
 | Windows 10/11 | `PalMix-2.0.2-setup.exe` | doppio clic |
 
+### Dal terminale
+
+**Bazzite, Fedora e qualsiasi Linux con Flatpak**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2.flatpak
+flatpak install --user ./PalMix-2.0.2.flatpak
+flatpak run org.palmix.PalMix
+```
+
+**Debian, Ubuntu, Mint**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/palmix_2.0.2_amd64.deb
+sudo apt install ./palmix_2.0.2_amd64.deb
+```
+
+**Senza installare (AppImage)**
+
+```bash
+curl -fLO https://github.com/PalMath4213/PalMix/releases/download/v2.0.2/PalMix-2.0.2-x86_64.AppImage
+chmod +x PalMix-2.0.2-x86_64.AppImage
+./PalMix-2.0.2-x86_64.AppImage
+```
+
+### Requisiti
+
 Lo zip e l'AppImage usano alcuni strumenti di PipeWire, che potrebbero mancare:
 
 - Fedora: `sudo dnf install pipewire-utils pulseaudio-utils pipewire-jack-audio-connection-kit`
