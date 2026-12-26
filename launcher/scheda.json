@@ -1,0 +1,18 @@
+{
+  "nome": "PalMix",
+  "tipo": "app",
+  "breve": "Cambia voce, antirumore e soundboard per il microfono",
+  "descrizione": "Crea un microfono virtuale che unisce la tua voce, l'audio di un'app e una soundboard. Lo scegli come ingresso in Discord, in OBS o in un gioco, e gli altri sentono il risultato.\n\nHa 14 voci e 12 effetti da combinare, toglie il rumore di fondo e cerca i suoni in tutto Myinstants. Si comanda anche dal telefono con un codice QR.\n\nSu Windows serve anche VB-CABLE, un driver gratuito: se manca, PalMix ti dà il link.",
+  "logo": "logo.png",
+  "immagini": ["1.png", "2.png"],
+  "flatpak": "org.palmix.PalMix",
+  "pacchetti": [
+    { "sistema": "linux", "forma": "flatpak", "file": "PalMix-{v}-launcher.flatpak", "launcher": true },
+    { "sistema": "linux", "forma": "appimage", "file": "PalMix-{v}-x86_64-launcher.AppImage", "launcher": true },
+    { "sistema": "windows", "forma": "installer", "file": "PalMix-{v}-setup-launcher.exe", "chiave": "PalMix", "launcher": true },
+    { "sistema": "linux", "forma": "flatpak", "file": "PalMix-{v}.flatpak" },
+    { "sistema": "linux", "forma": "appimage", "file": "PalMix-{v}-x86_64.AppImage" },
+    { "sistema": "linux", "forma": "deb", "file": "palmix_{v}_amd64.deb" },
+    { "sistema": "windows", "forma": "installer", "file": "PalMix-{v}-setup.exe", "chiave": "PalMix" }
+  ]
+}
