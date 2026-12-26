@@ -47,6 +47,42 @@ chmod +x PalMix-2.0.2-x86_64.AppImage
 ./PalMix-2.0.2-x86_64.AppImage
 ```
 
+### Disinstallare
+
+**Flatpak**
+
+```bash
+flatpak uninstall --user org.palmix.PalMix
+```
+
+**Debian, Ubuntu, Mint**
+
+```bash
+sudo apt remove palmix
+```
+
+**AppImage**: cancella il file
+
+```bash
+rm PalMix-2.0.2-x86_64.AppImage
+```
+
+**Zip**: `bash install.sh --remove` dalla cartella estratta. **Windows**: Impostazioni → App → PalMix → Disinstalla.
+
+Prima chiudi PalMix, anche se è in sottofondo. Suoni e impostazioni restano, nel caso lo reinstalli.
+
+Per cancellare anche suoni e impostazioni (non si recuperano):
+
+```bash
+# Flatpak
+flatpak uninstall --user --delete-data org.palmix.PalMix
+```
+
+```bash
+# .deb, zip o AppImage
+rm -r ~/.local/share/palmix ~/.config/palmix
+```
+
 ### Requisiti
 
 Lo zip e l'AppImage usano alcuni strumenti di PipeWire, che potrebbero mancare:
